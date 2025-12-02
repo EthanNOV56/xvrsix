@@ -1,0 +1,118 @@
+   0.016946400s  INFO prepare_target{force=false package_id=user v0.1.0 (C:\Users\progen002\dev\rust\projects\xvrsix\user) target="sleep"}: cargo::core::compiler::fingerprint: fingerprint error for user v0.1.0 (C:\Users\progen002\dev\rust\projects\xvrsix\user)/Check { test: false }/TargetInner { name: "sleep", doc: true, ..: with_path("C:\\Users\\progen002\\dev\\rust\\projects\\xvrsix\\user\\src\\bin\\sleep.rs", Edition2024) }
+   0.016991200s  INFO prepare_target{force=false package_id=user v0.1.0 (C:\Users\progen002\dev\rust\projects\xvrsix\user) target="sleep"}: cargo::core::compiler::fingerprint:     err: failed to read `C:\Users\progen002\dev\rust\projects\xvrsix\user\target\riscv64gc-unknown-none-elf\debug\.fingerprint\user-b46f1b0ff1efb157\bin-sleep`
+
+Caused by:
+    系统找不到指定的文件。 (os error 2)
+
+Stack backtrace:
+   0: git_midx_writer_dump
+   1: git_midx_writer_dump
+   2: git_midx_writer_dump
+   3: git_midx_writer_dump
+   4: git_filter_source_repo
+   5: git_filter_source_repo
+   6: git_filter_source_repo
+   7: git_filter_source_repo
+   8: git_filter_source_repo
+   9: git_filter_source_repo
+  10: git_filter_source_repo
+  11: git_libgit2_prerelease
+  12: <unknown>
+  13: <unknown>
+  14: <unknown>
+  15: <unknown>
+  16: git_midx_writer_dump
+  17: git_filter_source_repo
+  18: git_midx_writer_dump
+  19: BaseThreadInitThunk
+  20: RtlUserThreadStart
+   0.027154600s  INFO prepare_target{force=false package_id=user v0.1.0 (C:\Users\progen002\dev\rust\projects\xvrsix\user) target="sleep"}: cargo::core::compiler::fingerprint: fingerprint error for user v0.1.0 (C:\Users\progen002\dev\rust\projects\xvrsix\user)/Check { test: true }/TargetInner { name: "sleep", doc: true, ..: with_path("C:\\Users\\progen002\\dev\\rust\\projects\\xvrsix\\user\\src\\bin\\sleep.rs", Edition2024) }
+   0.027176700s  INFO prepare_target{force=false package_id=user v0.1.0 (C:\Users\progen002\dev\rust\projects\xvrsix\user) target="sleep"}: cargo::core::compiler::fingerprint:     err: failed to read `C:\Users\progen002\dev\rust\projects\xvrsix\user\target\riscv64gc-unknown-none-elf\debug\.fingerprint\user-47d4a71bd3c43dd9\test-bin-sleep`
+
+Caused by:
+    系统找不到指定的文件。 (os error 2)
+
+Stack backtrace:
+   0: git_midx_writer_dump
+   1: git_midx_writer_dump
+   2: git_midx_writer_dump
+   3: git_midx_writer_dump
+   4: git_filter_source_repo
+   5: git_filter_source_repo
+   6: git_filter_source_repo
+   7: git_filter_source_repo
+   8: git_filter_source_repo
+   9: git_filter_source_repo
+  10: git_filter_source_repo
+  11: git_libgit2_prerelease
+  12: <unknown>
+  13: <unknown>
+  14: <unknown>
+  15: <unknown>
+  16: git_midx_writer_dump
+  17: git_filter_source_repo
+  18: git_midx_writer_dump
+  19: BaseThreadInitThunk
+  20: RtlUserThreadStart
+   0.027587000s  INFO prepare_target{force=false package_id=user v0.1.0 (C:\Users\progen002\dev\rust\projects\xvrsix\user) target="user"}: cargo::core::compiler::fingerprint: fingerprint error for user v0.1.0 (C:\Users\progen002\dev\rust\projects\xvrsix\user)/Check { test: false }/TargetInner { name: "user", doc: true, ..: with_path("C:\\Users\\progen002\\dev\\rust\\projects\\xvrsix\\user\\src\\main.rs", Edition2024) }
+   0.027604600s  INFO prepare_target{force=false package_id=user v0.1.0 (C:\Users\progen002\dev\rust\projects\xvrsix\user) target="user"}: cargo::core::compiler::fingerprint:     err: failed to read `C:\Users\progen002\dev\rust\projects\xvrsix\user\target\riscv64gc-unknown-none-elf\debug\.fingerprint\user-43f8ca9b20a0b1fb\bin-user`
+
+Caused by:
+    系统找不到指定的文件。 (os error 2)
+
+Stack backtrace:
+   0: git_midx_writer_dump
+   1: git_midx_writer_dump
+   2: git_midx_writer_dump
+   3: git_midx_writer_dump
+   4: git_filter_source_repo
+   5: git_filter_source_repo
+   6: git_filter_source_repo
+   7: git_filter_source_repo
+   8: git_filter_source_repo
+   9: git_filter_source_repo
+  10: git_filter_source_repo
+  11: git_libgit2_prerelease
+  12: <unknown>
+  13: <unknown>
+  14: <unknown>
+  15: <unknown>
+  16: git_midx_writer_dump
+  17: git_filter_source_repo
+  18: git_midx_writer_dump
+  19: BaseThreadInitThunk
+  20: RtlUserThreadStart
+   0.028138700s  INFO prepare_target{force=false package_id=user v0.1.0 (C:\Users\progen002\dev\rust\projects\xvrsix\user) target="user"}: cargo::core::compiler::fingerprint: fingerprint error for user v0.1.0 (C:\Users\progen002\dev\rust\projects\xvrsix\user)/Check { test: true }/TargetInner { name: "user", doc: true, ..: with_path("C:\\Users\\progen002\\dev\\rust\\projects\\xvrsix\\user\\src\\main.rs", Edition2024) }
+   0.028153700s  INFO prepare_target{force=false package_id=user v0.1.0 (C:\Users\progen002\dev\rust\projects\xvrsix\user) target="user"}: cargo::core::compiler::fingerprint:     err: failed to read `C:\Users\progen002\dev\rust\projects\xvrsix\user\target\riscv64gc-unknown-none-elf\debug\.fingerprint\user-1f088386a46c55d5\test-bin-user`
+
+Caused by:
+    系统找不到指定的文件。 (os error 2)
+
+Stack backtrace:
+   0: git_midx_writer_dump
+   1: git_midx_writer_dump
+   2: git_midx_writer_dump
+   3: git_midx_writer_dump
+   4: git_filter_source_repo
+   5: git_filter_source_repo
+   6: git_filter_source_repo
+   7: git_filter_source_repo
+   8: git_filter_source_repo
+   9: git_filter_source_repo
+  10: git_filter_source_repo
+  11: git_libgit2_prerelease
+  12: <unknown>
+  13: <unknown>
+  14: <unknown>
+  15: <unknown>
+  16: git_midx_writer_dump
+  17: git_filter_source_repo
+  18: git_midx_writer_dump
+  19: BaseThreadInitThunk
+  20: RtlUserThreadStart
+    Checking user v0.1.0 (C:\Users\progen002\dev\rust\projects\xvrsix\user)
+error: could not compile `user` (bin "sleep") due to 4 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `user` (bin "sleep" test) due to 4 previous errors
+error: could not compile `user` (bin "user" test) due to 5 previous errors
+error: could not compile `user` (bin "user") due to 4 previous errors
