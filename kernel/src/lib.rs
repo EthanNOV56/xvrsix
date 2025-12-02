@@ -17,3 +17,15 @@ pub use spinmutex::*;
 
 pub mod proc;
 pub use proc::*;
+
+pub mod file;
+pub use file::*;
+
+pub mod sleeplock;
+pub use sleeplock::*;
+
+pub mod fs;
+pub use fs::*;
+
+pub mod pipe;
+pub use pipe::*;

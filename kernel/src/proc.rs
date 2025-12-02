@@ -1,4 +1,4 @@
-use crate::{NCPU, SpinLock, page::PagetableT};
+use crate::{File, Inode, NOFILE, SpinMutex, page::PagetableT};
 use core::sync::atomic::AtomicI32;
 
 #[repr(C)]
@@ -28,16 +28,6 @@ pub struct Cpu {
     pub noff: AtomicI32,            // Depth of push_off() nesting.
     pub intena: bool,               // Were interrupts enabled before push_off()?
 }
-
-pub static mut CPUS: [Cpu; NCPU] = {
-    const INIT_CPU: Cpu = Cpu {
-        curr_proc: None,
-        context: Context::new(),
-        intena: false,
-        noff: AtomicI32::new(0),
-    };
-    [INIT_CPU; NCPU] // 重复NCPU次
-};
 
 // per-process data for the trap handling code in trampoline.S.
 // sits in a page by itself just under the trampoline page in the
@@ -101,9 +91,10 @@ enum ProcState {
 }
 
 struct Process {
-    inner: SpinLock<ProcInner>,
+    inner: SpinMutex<ProcInner>,
 }
 
+//TODO: fix those ugly *mut
 struct ProcInner {
     state: ProcState,     // Process state
     parent: *mut Process, // Parent process
@@ -113,12 +104,12 @@ struct ProcInner {
     pid: i32,             // Process ID
 
     // these are private to the process, so p->lock need not be held.(what?)
-    kstack: u64,                   // Virtual address of kernel stack
-    sz: u64,                       // Size of process memory (bytes)
-    pagetable: PagetableT,         // User page table
-    trapframe: *mut TrapFrame,     // data page for trampoline.S
-    context: Context,              // swtch() here to run process
-    ofile: [Option<File>; NOFILE], // Open files
-    cwd: Option<Inode>,            // Current directory
-    name: [u8; 16],                // Process name (debugging)
+    kstack: u64,                // Virtual address of kernel stack
+    sz: u64,                    // Size of process memory (bytes)
+    pagetable: PagetableT,      // User page table
+    trapframe: *mut TrapFrame,  // data page for trampoline.S
+    context: Context,           // swtch() here to run process
+    ofile: [*mut File; NOFILE], // Open files
+    cwd: *mut Inode,            // Current directory
+    name: [u8; 16],             // Process name (debugging)
 }
