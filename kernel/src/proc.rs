@@ -1,5 +1,5 @@
 use crate::{File, Inode, NOFILE, SpinMutex, page::PagetableT};
-use core::sync::atomic::AtomicI32;
+use core::sync::atomic::{AtomicBool, AtomicU32};
 
 #[repr(C)]
 pub struct Context {
@@ -25,8 +25,8 @@ pub struct Context {
 pub struct Cpu {
     pub curr_proc: Option<Process>, // The process running on this cpu, or null.
     pub context: Context,           // swtch() here to enter scheduler().
-    pub noff: AtomicI32,            // Depth of push_off() nesting.
-    pub intena: bool,               // Were interrupts enabled before push_off()?
+    pub intr_depth: AtomicU32,      // Depth of push_off() nesting.
+    pub intr_ena: AtomicBool,       // Were interrupts enabled before push_off()?
 }
 
 // per-process data for the trap handling code in trampoline.S.
@@ -43,7 +43,7 @@ pub struct Cpu {
 // return-to-user path via usertrapret() doesn't return through
 // the entire kernel call stack.
 #[repr(C)]
-struct TrapFrame {
+pub struct TrapFrame {
     /*   0 */ kernel_satp: u64, // kernel page table
     /*   8 */ kernel_sp: u64, // top of process's kernel stack
     /*  16 */ kernel_trap: u64, // usertrap()
@@ -90,26 +90,31 @@ enum ProcState {
     ZOMBIE,
 }
 
-struct Process {
-    inner: SpinMutex<ProcInner>,
+pub struct Process {
+    pub inner: SpinMutex<ProcInner>,
+    // these are private to the process, so p->lock need not be held.
+    pub kstack: u64,                // Virtual address of kernel stack
+    pub sz: u64,                    // Size of process memory (bytes)
+    pub pagetable: PagetableT,      // User page table
+    pub trapframe: *mut TrapFrame,  // data page for trampoline.S
+    pub context: Context,           // swtch() here to run process
+    pub ofile: [*mut File; NOFILE], // Open files
+    pub cwd: *mut Inode,            // Current directory
+    pub name: *const str,           // Process name (debugging)
 }
 
 //TODO: fix those ugly *mut
 struct ProcInner {
-    state: ProcState,     // Process state
-    parent: *mut Process, // Parent process
-    chan: *mut (),        // If non-zero, sleeping on chan
-    killed: bool,         // If non-zero, have been killed
-    xstate: i32,          // Exit status to be returned to parent's wait
-    pid: i32,             // Process ID
+    pub state: ProcState,     // Process state
+    pub parent: *mut Process, // Parent process
+    pub chan: *mut (),        // If non-zero, sleeping on chan
+    pub killed: bool,         // If non-zero, have been killed
+    pub xstate: i32,          // Exit status to be returned to parent's wait
+    pub pid: i32,             // Process ID
+}
 
-    // these are private to the process, so p->lock need not be held.(what?)
-    kstack: u64,                // Virtual address of kernel stack
-    sz: u64,                    // Size of process memory (bytes)
-    pagetable: PagetableT,      // User page table
-    trapframe: *mut TrapFrame,  // data page for trampoline.S
-    context: Context,           // swtch() here to run process
-    ofile: [*mut File; NOFILE], // Open files
-    cwd: *mut Inode,            // Current directory
-    name: [u8; 16],             // Process name (debugging)
+// Return this CPU's cpu struct.
+// Interrupts must be disabled.
+pub fn mycpu() -> *mut Cpu {
+    cpus[cpuid()]
 }

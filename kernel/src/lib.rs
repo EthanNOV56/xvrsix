@@ -21,8 +21,8 @@ pub use proc::*;
 pub mod file;
 pub use file::*;
 
-pub mod sleeplock;
-pub use sleeplock::*;
+pub mod sleepmutex;
+pub use sleepmutex::*;
 
 pub mod fs;
 pub use fs::*;
