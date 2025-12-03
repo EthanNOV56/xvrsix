@@ -17,8 +17,8 @@ pub struct SpinMutex<T> {
     pub locked: AtomicBool,
     inner: UnsafeCell<T>,
     // For debugging:
-    name: [u8; 16], // Name of lock.
-    cpu: *mut Cpu,  // The cpu holding the lock.
+    name: *mut [u8], // Name of lock.
+    cpu: *mut Cpu,   // The cpu holding the lock.
 }
 
 struct SpinMutexGuard<'a, T> {
@@ -59,7 +59,7 @@ impl<T> SpinMutex<T> {
 }
 
 impl<T> SpinMutex<T> {
-    pub fn new(inner: T, name: [u8; 16]) -> Self {
+    pub fn new(inner: T, name: *mut [u8]) -> Self {
         SpinMutex {
             locked: AtomicBool::new(false),
             inner: UnsafeCell::new(inner),

@@ -11,6 +11,7 @@ pub const BSIZE: usize = 1024; // block size
 // mkfs computes the super block and builds an initial file system. The
 // super block describes the disk layout:
 
+#[repr(C)]
 struct SuperBlock {
     magic: u32,      // Must be FSMAGIC
     size: u32,       // Size of file system image (blocks)
@@ -25,35 +26,38 @@ struct SuperBlock {
 const FSMAGIC: usize = 0x10203040;
 
 pub const NDIRECT: usize = 12;
-// #define NINDIRECT (BSIZE / sizeof(uint))
-// #define MAXFILE (NDIRECT + NINDIRECT)
+pub const NINDIRECT: usize = BSIZE / 4; //sizeof(uint)
+pub const MAXFILE: usize = NDIRECT + NINDIRECT;
 
-// // On-disk inode structure
-// struct dinode {
-//   short type;           // File type
-//   short major;          // Major device number (T_DEVICE only)
-//   short minor;          // Minor device number (T_DEVICE only)
-//   short nlink;          // Number of links to inode in file system
-//   uint size;            // Size of file (bytes)
-//   uint addrs[NDIRECT+1];   // Data block addresses
-// };
+// On-disk inode structure
+#[repr(C)]
+struct DInode {
+    ty: u8,                    // File type
+    major: u8,                 // Major device number (T_DEVICE only)
+    minor: u8,                 // Minor device number (T_DEVICE only)
+    nlink: u8,                 // Number of links to inode in file system
+    size: u32,                 // Size of file (bytes)
+    addrs: [u32; NDIRECT + 1], // Data block addresses
+}
 
-// // Inodes per block.
-// #define IPB           (BSIZE / sizeof(struct dinode))
+// Inodes per block.
+const IPB: usize = BSIZE / size_of::<DInode>();
 
-// // Block containing inode i
+// Block containing inode i
 // #define IBLOCK(i, sb)     ((i) / IPB + sb.inodestart)
 
-// // Bitmap bits per block
-// #define BPB           (BSIZE*8)
+// Bitmap bits per block
+const BPB: usize = BSIZE * 8;
 
-// // Block of free map containing bit for block b
+// Block of free map containing bit for block b
 // #define BBLOCK(b, sb) ((b)/BPB + sb.bmapstart)
 
-// // Directory is a file containing a sequence of dirent structures.
-// #define DIRSIZ 14
+// Directory is a file containing a sequence of dirent structures.
+const DIRSIZ: usize = 14;
 
-// struct dirent {
-//   ushort inum;
-//   char name[DIRSIZ];
-// };
+struct Dirent {
+    inum: u32,
+    name: [u8; DIRSIZ],
+}
+
+todo!()
