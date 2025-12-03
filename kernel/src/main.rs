@@ -1,54 +1,68 @@
 #![no_std]
 #![no_main]
 
-use crate::proc::cpuid;
+use core::fmt::{self, Write};
 
-use core::sync::atomic::{AtomicBool, Ordering};
+use crate::sbi::shutdown;
 
-static STARTED: AtomicBool = AtomicBool::new(false);
+mod lang_items;
+mod sbi;
 
-#[no_mangle]
-pub extern "C" fn main() -> ! {
-    match cpuid() {
-        0 => boot_cpu_main(),
-        cpuid => application_cpu_main(cpuid),
+const SYSCALL_EXIT: usize = 93;
+const SYSCALL_WRITE: usize = 64;
+
+fn syscall(id: usize, args: [usize; 3]) -> isize {
+    let mut ret;
+    unsafe {
+        core::arch::asm!(
+            "ecall",
+            inlateout("x10") args[0] => ret,
+            in("x11") args[1],
+            in("x12") args[2],
+            in("x17") id,
+        );
     }
-
-    scheduler()
+    ret
 }
 
-fn boot_cpu_main() {
-    consoleinit();
-    printfinit();
-    println!();
-    println!("xvrsix kernel is booting");
-    println!();
-
-    kinit(); // physical page allocator
-    kvminit(); // create kernel page table
-    kvminithart(); // turn on paging
-    procinit(); // process table
-    trapinit(); // trap vectors
-    trapinithart(); // install kernel trap vector
-    plicinit(); // set up interrupt controller
-    plicinithart(); // ask PLIC for device interrupts
-    binit(); // buffer cache
-    iinit(); // inode cache
-    fileinit(); // file table
-    virtio_disk_init(); // emulated hard disk
-    userinit(); // first user process
-
-    STARTED.store(true, Ordering::Release);
+pub fn sys_write(fd: usize, buffer: &[u8]) -> isize {
+    syscall(SYSCALL_WRITE, [fd, buffer.as_ptr() as usize, buffer.len()])
 }
 
-fn application_cpu_main(cpuid: usize) {
-    while !STARTED.load(Ordering::Acquire) {
-        core::hint::spin_loop();
+struct Stdout;
+
+impl Write for Stdout {
+    fn write_str(&mut self, s: &str) -> fmt::Result {
+        sys_write(1, s.as_bytes());
+        Ok(())
     }
+}
 
-    println!("hart {} starting", cpuid);
+pub fn print(args: fmt::Arguments) {
+    Stdout.write_fmt(args).unwrap();
+}
 
-    kvminithart();
-    trapinithart();
-    plicinithart();
+pub fn sys_exit(xstate: i32) -> isize {
+    syscall(SYSCALL_EXIT, [xstate as usize, 0, 0])
+}
+
+#[macro_export]
+macro_rules! print {
+    ($fmt: literal $(, $($arg: tt)+)?) => {
+        $crate::console::print(format_args!($fmt $(, $($arg)+)?));
+    }
+}
+
+#[macro_export]
+macro_rules! println {
+    ($fmt: literal $(, $($arg: tt)+)?) => {
+        print(format_args!(concat!($fmt, "\n") $(, $($arg)+)?));
+    }
+}
+
+core::arch::global_asm!(include_str!("entry.asm"));
+
+#[unsafe(no_mangle)]
+pub fn rust_main() -> ! {
+    shutdown();
 }

@@ -1,22 +1,16 @@
-const BACKSPACE: u8 = 0x100;
+use crate::sys_write;
 
-// Control-x
-const fn ctrl(c: u8) -> u8 {
-    c - b'@'
+use core::fmt::{self, Write};
+
+struct Stdout;
+
+impl Write for Stdout {
+    fn write_str(&mut self, s: &str) -> fmt::Result {
+        sys_write(1, s.as_bytes());
+        Ok(())
+    }
 }
 
-// send one character to the uart.
-// called by printf, and to echo input characters,
-// but not from write().
-//
-pub fn consputc(c: u8) {
-    match c {
-        BACKSPACE => {
-            // if the user typed backspace, overwrite with a space.
-            uartputc_sync(b'\b'); uartputc_sync(b' '); uartputc_sync(b'\b');
-        }
-        _ => {
-            uartputc_sync(c);
-        }
-    }
+pub fn print(args: fmt::Arguments) {
+    Stdout.write_fmt(args).unwrap();
 }

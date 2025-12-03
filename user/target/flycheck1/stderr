@@ -1,118 +1,140 @@
-   0.016946400s  INFO prepare_target{force=false package_id=user v0.1.0 (C:\Users\progen002\dev\rust\projects\xvrsix\user) target="sleep"}: cargo::core::compiler::fingerprint: fingerprint error for user v0.1.0 (C:\Users\progen002\dev\rust\projects\xvrsix\user)/Check { test: false }/TargetInner { name: "sleep", doc: true, ..: with_path("C:\\Users\\progen002\\dev\\rust\\projects\\xvrsix\\user\\src\\bin\\sleep.rs", Edition2024) }
-   0.016991200s  INFO prepare_target{force=false package_id=user v0.1.0 (C:\Users\progen002\dev\rust\projects\xvrsix\user) target="sleep"}: cargo::core::compiler::fingerprint:     err: failed to read `C:\Users\progen002\dev\rust\projects\xvrsix\user\target\riscv64gc-unknown-none-elf\debug\.fingerprint\user-b46f1b0ff1efb157\bin-sleep`
+   0.008057357s  INFO prepare_target{force=false package_id=user v0.1.0 (/home/ethan/Develop/rust/projects/xvrsix/user) target="sleep"}: cargo::core::compiler::fingerprint: fingerprint error for user v0.1.0 (/home/ethan/Develop/rust/projects/xvrsix/user)/Check { test: false }/TargetInner { name: "sleep", doc: true, ..: with_path("/home/ethan/Develop/rust/projects/xvrsix/user/src/bin/sleep.rs", Edition2024) }
+   0.008075502s  INFO prepare_target{force=false package_id=user v0.1.0 (/home/ethan/Develop/rust/projects/xvrsix/user) target="sleep"}: cargo::core::compiler::fingerprint:     err: failed to read `/home/ethan/Develop/rust/projects/xvrsix/user/target/debug/.fingerprint/user-fe9096696e9a374a/bin-sleep`
 
 Caused by:
-    系统找不到指定的文件。 (os error 2)
+    No such file or directory (os error 2)
 
 Stack backtrace:
-   0: git_midx_writer_dump
-   1: git_midx_writer_dump
-   2: git_midx_writer_dump
-   3: git_midx_writer_dump
-   4: git_filter_source_repo
-   5: git_filter_source_repo
-   6: git_filter_source_repo
-   7: git_filter_source_repo
-   8: git_filter_source_repo
-   9: git_filter_source_repo
-  10: git_filter_source_repo
-  11: git_libgit2_prerelease
-  12: <unknown>
-  13: <unknown>
-  14: <unknown>
-  15: <unknown>
-  16: git_midx_writer_dump
-  17: git_filter_source_repo
-  18: git_midx_writer_dump
-  19: BaseThreadInitThunk
-  20: RtlUserThreadStart
-   0.027154600s  INFO prepare_target{force=false package_id=user v0.1.0 (C:\Users\progen002\dev\rust\projects\xvrsix\user) target="sleep"}: cargo::core::compiler::fingerprint: fingerprint error for user v0.1.0 (C:\Users\progen002\dev\rust\projects\xvrsix\user)/Check { test: true }/TargetInner { name: "sleep", doc: true, ..: with_path("C:\\Users\\progen002\\dev\\rust\\projects\\xvrsix\\user\\src\\bin\\sleep.rs", Edition2024) }
-   0.027176700s  INFO prepare_target{force=false package_id=user v0.1.0 (C:\Users\progen002\dev\rust\projects\xvrsix\user) target="sleep"}: cargo::core::compiler::fingerprint:     err: failed to read `C:\Users\progen002\dev\rust\projects\xvrsix\user\target\riscv64gc-unknown-none-elf\debug\.fingerprint\user-47d4a71bd3c43dd9\test-bin-sleep`
+   0: cargo_util::paths::read_bytes
+   1: cargo_util::paths::read
+   2: cargo::core::compiler::fingerprint::_compare_old_fingerprint
+   3: cargo::core::compiler::fingerprint::prepare_target
+   4: cargo::core::compiler::compile
+   5: <cargo::core::compiler::build_runner::BuildRunner>::compile
+   6: cargo::ops::cargo_compile::compile_ws
+   7: cargo::ops::cargo_compile::compile_with_exec
+   8: cargo::ops::cargo_compile::compile
+   9: cargo::commands::check::exec
+  10: <cargo::cli::Exec>::exec
+  11: cargo::main
+  12: std::sys::backtrace::__rust_begin_short_backtrace::<fn(), ()>
+  13: std::rt::lang_start::<()>::{closure#0}
+  14: <&dyn core::ops::function::Fn<(), Output = i32> + core::panic::unwind_safe::RefUnwindSafe + core::marker::Sync as core::ops::function::FnOnce<()>>::call_once
+             at /rustc/3ff30e7eafc1da7104c3960187d17939172428ed/library/core/src/ops/function.rs:287:21
+  15: std::panicking::catch_unwind::do_call::<&dyn core::ops::function::Fn<(), Output = i32> + core::panic::unwind_safe::RefUnwindSafe + core::marker::Sync, i32>
+             at /rustc/3ff30e7eafc1da7104c3960187d17939172428ed/library/std/src/panicking.rs:581:40
+  16: std::panicking::catch_unwind::<i32, &dyn core::ops::function::Fn<(), Output = i32> + core::panic::unwind_safe::RefUnwindSafe + core::marker::Sync>
+             at /rustc/3ff30e7eafc1da7104c3960187d17939172428ed/library/std/src/panicking.rs:544:19
+  17: std::panic::catch_unwind::<&dyn core::ops::function::Fn<(), Output = i32> + core::panic::unwind_safe::RefUnwindSafe + core::marker::Sync, i32>
+             at /rustc/3ff30e7eafc1da7104c3960187d17939172428ed/library/std/src/panic.rs:359:14
+  18: std::rt::lang_start_internal::{closure#0}
+             at /rustc/3ff30e7eafc1da7104c3960187d17939172428ed/library/std/src/rt.rs:175:24
+  19: std::panicking::catch_unwind::do_call::<std::rt::lang_start_internal::{closure#0}, isize>
+             at /rustc/3ff30e7eafc1da7104c3960187d17939172428ed/library/std/src/panicking.rs:581:40
+  20: std::panicking::catch_unwind::<isize, std::rt::lang_start_internal::{closure#0}>
+             at /rustc/3ff30e7eafc1da7104c3960187d17939172428ed/library/std/src/panicking.rs:544:19
+  21: std::panic::catch_unwind::<std::rt::lang_start_internal::{closure#0}, isize>
+             at /rustc/3ff30e7eafc1da7104c3960187d17939172428ed/library/std/src/panic.rs:359:14
+  22: std::rt::lang_start_internal
+             at /rustc/3ff30e7eafc1da7104c3960187d17939172428ed/library/std/src/rt.rs:171:5
+  23: main
+  24: __libc_start_call_main
+             at ./csu/../sysdeps/nptl/libc_start_call_main.h:58:16
+  25: __libc_start_main_impl
+             at ./csu/../csu/libc-start.c:360:3
+  26: <unknown>
+   0.048182247s  INFO prepare_target{force=false package_id=user v0.1.0 (/home/ethan/Develop/rust/projects/xvrsix/user) target="sleep"}: cargo::core::compiler::fingerprint: fingerprint error for user v0.1.0 (/home/ethan/Develop/rust/projects/xvrsix/user)/Check { test: true }/TargetInner { name: "sleep", doc: true, ..: with_path("/home/ethan/Develop/rust/projects/xvrsix/user/src/bin/sleep.rs", Edition2024) }
+   0.048193054s  INFO prepare_target{force=false package_id=user v0.1.0 (/home/ethan/Develop/rust/projects/xvrsix/user) target="sleep"}: cargo::core::compiler::fingerprint:     err: failed to read `/home/ethan/Develop/rust/projects/xvrsix/user/target/debug/.fingerprint/user-1f245932e8e125fa/test-bin-sleep`
 
 Caused by:
-    系统找不到指定的文件。 (os error 2)
+    No such file or directory (os error 2)
 
 Stack backtrace:
-   0: git_midx_writer_dump
-   1: git_midx_writer_dump
-   2: git_midx_writer_dump
-   3: git_midx_writer_dump
-   4: git_filter_source_repo
-   5: git_filter_source_repo
-   6: git_filter_source_repo
-   7: git_filter_source_repo
-   8: git_filter_source_repo
-   9: git_filter_source_repo
-  10: git_filter_source_repo
-  11: git_libgit2_prerelease
-  12: <unknown>
-  13: <unknown>
-  14: <unknown>
-  15: <unknown>
-  16: git_midx_writer_dump
-  17: git_filter_source_repo
-  18: git_midx_writer_dump
-  19: BaseThreadInitThunk
-  20: RtlUserThreadStart
-   0.027587000s  INFO prepare_target{force=false package_id=user v0.1.0 (C:\Users\progen002\dev\rust\projects\xvrsix\user) target="user"}: cargo::core::compiler::fingerprint: fingerprint error for user v0.1.0 (C:\Users\progen002\dev\rust\projects\xvrsix\user)/Check { test: false }/TargetInner { name: "user", doc: true, ..: with_path("C:\\Users\\progen002\\dev\\rust\\projects\\xvrsix\\user\\src\\main.rs", Edition2024) }
-   0.027604600s  INFO prepare_target{force=false package_id=user v0.1.0 (C:\Users\progen002\dev\rust\projects\xvrsix\user) target="user"}: cargo::core::compiler::fingerprint:     err: failed to read `C:\Users\progen002\dev\rust\projects\xvrsix\user\target\riscv64gc-unknown-none-elf\debug\.fingerprint\user-43f8ca9b20a0b1fb\bin-user`
+   0: cargo_util::paths::read_bytes
+   1: cargo_util::paths::read
+   2: cargo::core::compiler::fingerprint::_compare_old_fingerprint
+   3: cargo::core::compiler::fingerprint::prepare_target
+   4: cargo::core::compiler::compile
+   5: <cargo::core::compiler::build_runner::BuildRunner>::compile
+   6: cargo::ops::cargo_compile::compile_ws
+   7: cargo::ops::cargo_compile::compile_with_exec
+   8: cargo::ops::cargo_compile::compile
+   9: cargo::commands::check::exec
+  10: <cargo::cli::Exec>::exec
+  11: cargo::main
+  12: std::sys::backtrace::__rust_begin_short_backtrace::<fn(), ()>
+  13: std::rt::lang_start::<()>::{closure#0}
+  14: <&dyn core::ops::function::Fn<(), Output = i32> + core::panic::unwind_safe::RefUnwindSafe + core::marker::Sync as core::ops::function::FnOnce<()>>::call_once
+             at /rustc/3ff30e7eafc1da7104c3960187d17939172428ed/library/core/src/ops/function.rs:287:21
+  15: std::panicking::catch_unwind::do_call::<&dyn core::ops::function::Fn<(), Output = i32> + core::panic::unwind_safe::RefUnwindSafe + core::marker::Sync, i32>
+             at /rustc/3ff30e7eafc1da7104c3960187d17939172428ed/library/std/src/panicking.rs:581:40
+  16: std::panicking::catch_unwind::<i32, &dyn core::ops::function::Fn<(), Output = i32> + core::panic::unwind_safe::RefUnwindSafe + core::marker::Sync>
+             at /rustc/3ff30e7eafc1da7104c3960187d17939172428ed/library/std/src/panicking.rs:544:19
+  17: std::panic::catch_unwind::<&dyn core::ops::function::Fn<(), Output = i32> + core::panic::unwind_safe::RefUnwindSafe + core::marker::Sync, i32>
+             at /rustc/3ff30e7eafc1da7104c3960187d17939172428ed/library/std/src/panic.rs:359:14
+  18: std::rt::lang_start_internal::{closure#0}
+             at /rustc/3ff30e7eafc1da7104c3960187d17939172428ed/library/std/src/rt.rs:175:24
+  19: std::panicking::catch_unwind::do_call::<std::rt::lang_start_internal::{closure#0}, isize>
+             at /rustc/3ff30e7eafc1da7104c3960187d17939172428ed/library/std/src/panicking.rs:581:40
+  20: std::panicking::catch_unwind::<isize, std::rt::lang_start_internal::{closure#0}>
+             at /rustc/3ff30e7eafc1da7104c3960187d17939172428ed/library/std/src/panicking.rs:544:19
+  21: std::panic::catch_unwind::<std::rt::lang_start_internal::{closure#0}, isize>
+             at /rustc/3ff30e7eafc1da7104c3960187d17939172428ed/library/std/src/panic.rs:359:14
+  22: std::rt::lang_start_internal
+             at /rustc/3ff30e7eafc1da7104c3960187d17939172428ed/library/std/src/rt.rs:171:5
+  23: main
+  24: __libc_start_call_main
+             at ./csu/../sysdeps/nptl/libc_start_call_main.h:58:16
+  25: __libc_start_main_impl
+             at ./csu/../csu/libc-start.c:360:3
+  26: <unknown>
+   0.048322687s  INFO prepare_target{force=false package_id=user v0.1.0 (/home/ethan/Develop/rust/projects/xvrsix/user) target="user"}: cargo::core::compiler::fingerprint: fingerprint error for user v0.1.0 (/home/ethan/Develop/rust/projects/xvrsix/user)/Check { test: false }/TargetInner { name: "user", doc: true, ..: with_path("/home/ethan/Develop/rust/projects/xvrsix/user/src/main.rs", Edition2024) }
+   0.048326277s  INFO prepare_target{force=false package_id=user v0.1.0 (/home/ethan/Develop/rust/projects/xvrsix/user) target="user"}: cargo::core::compiler::fingerprint:     err: failed to read `/home/ethan/Develop/rust/projects/xvrsix/user/target/debug/.fingerprint/user-5d79041e14c59ebb/bin-user`
 
 Caused by:
-    系统找不到指定的文件。 (os error 2)
+    No such file or directory (os error 2)
 
 Stack backtrace:
-   0: git_midx_writer_dump
-   1: git_midx_writer_dump
-   2: git_midx_writer_dump
-   3: git_midx_writer_dump
-   4: git_filter_source_repo
-   5: git_filter_source_repo
-   6: git_filter_source_repo
-   7: git_filter_source_repo
-   8: git_filter_source_repo
-   9: git_filter_source_repo
-  10: git_filter_source_repo
-  11: git_libgit2_prerelease
-  12: <unknown>
-  13: <unknown>
-  14: <unknown>
-  15: <unknown>
-  16: git_midx_writer_dump
-  17: git_filter_source_repo
-  18: git_midx_writer_dump
-  19: BaseThreadInitThunk
-  20: RtlUserThreadStart
-   0.028138700s  INFO prepare_target{force=false package_id=user v0.1.0 (C:\Users\progen002\dev\rust\projects\xvrsix\user) target="user"}: cargo::core::compiler::fingerprint: fingerprint error for user v0.1.0 (C:\Users\progen002\dev\rust\projects\xvrsix\user)/Check { test: true }/TargetInner { name: "user", doc: true, ..: with_path("C:\\Users\\progen002\\dev\\rust\\projects\\xvrsix\\user\\src\\main.rs", Edition2024) }
-   0.028153700s  INFO prepare_target{force=false package_id=user v0.1.0 (C:\Users\progen002\dev\rust\projects\xvrsix\user) target="user"}: cargo::core::compiler::fingerprint:     err: failed to read `C:\Users\progen002\dev\rust\projects\xvrsix\user\target\riscv64gc-unknown-none-elf\debug\.fingerprint\user-1f088386a46c55d5\test-bin-user`
-
-Caused by:
-    系统找不到指定的文件。 (os error 2)
-
-Stack backtrace:
-   0: git_midx_writer_dump
-   1: git_midx_writer_dump
-   2: git_midx_writer_dump
-   3: git_midx_writer_dump
-   4: git_filter_source_repo
-   5: git_filter_source_repo
-   6: git_filter_source_repo
-   7: git_filter_source_repo
-   8: git_filter_source_repo
-   9: git_filter_source_repo
-  10: git_filter_source_repo
-  11: git_libgit2_prerelease
-  12: <unknown>
-  13: <unknown>
-  14: <unknown>
-  15: <unknown>
-  16: git_midx_writer_dump
-  17: git_filter_source_repo
-  18: git_midx_writer_dump
-  19: BaseThreadInitThunk
-  20: RtlUserThreadStart
-    Checking user v0.1.0 (C:\Users\progen002\dev\rust\projects\xvrsix\user)
-error: could not compile `user` (bin "sleep") due to 4 previous errors
+   0: cargo_util::paths::read_bytes
+   1: cargo_util::paths::read
+   2: cargo::core::compiler::fingerprint::_compare_old_fingerprint
+   3: cargo::core::compiler::fingerprint::prepare_target
+   4: cargo::core::compiler::compile
+   5: <cargo::core::compiler::build_runner::BuildRunner>::compile
+   6: cargo::ops::cargo_compile::compile_ws
+   7: cargo::ops::cargo_compile::compile_with_exec
+   8: cargo::ops::cargo_compile::compile
+   9: cargo::commands::check::exec
+  10: <cargo::cli::Exec>::exec
+  11: cargo::main
+  12: std::sys::backtrace::__rust_begin_short_backtrace::<fn(), ()>
+  13: std::rt::lang_start::<()>::{closure#0}
+  14: <&dyn core::ops::function::Fn<(), Output = i32> + core::panic::unwind_safe::RefUnwindSafe + core::marker::Sync as core::ops::function::FnOnce<()>>::call_once
+             at /rustc/3ff30e7eafc1da7104c3960187d17939172428ed/library/core/src/ops/function.rs:287:21
+  15: std::panicking::catch_unwind::do_call::<&dyn core::ops::function::Fn<(), Output = i32> + core::panic::unwind_safe::RefUnwindSafe + core::marker::Sync, i32>
+             at /rustc/3ff30e7eafc1da7104c3960187d17939172428ed/library/std/src/panicking.rs:581:40
+  16: std::panicking::catch_unwind::<i32, &dyn core::ops::function::Fn<(), Output = i32> + core::panic::unwind_safe::RefUnwindSafe + core::marker::Sync>
+             at /rustc/3ff30e7eafc1da7104c3960187d17939172428ed/library/std/src/panicking.rs:544:19
+  17: std::panic::catch_unwind::<&dyn core::ops::function::Fn<(), Output = i32> + core::panic::unwind_safe::RefUnwindSafe + core::marker::Sync, i32>
+             at /rustc/3ff30e7eafc1da7104c3960187d17939172428ed/library/std/src/panic.rs:359:14
+  18: std::rt::lang_start_internal::{closure#0}
+             at /rustc/3ff30e7eafc1da7104c3960187d17939172428ed/library/std/src/rt.rs:175:24
+  19: std::panicking::catch_unwind::do_call::<std::rt::lang_start_internal::{closure#0}, isize>
+             at /rustc/3ff30e7eafc1da7104c3960187d17939172428ed/library/std/src/panicking.rs:581:40
+  20: std::panicking::catch_unwind::<isize, std::rt::lang_start_internal::{closure#0}>
+             at /rustc/3ff30e7eafc1da7104c3960187d17939172428ed/library/std/src/panicking.rs:544:19
+  21: std::panic::catch_unwind::<std::rt::lang_start_internal::{closure#0}, isize>
+             at /rustc/3ff30e7eafc1da7104c3960187d17939172428ed/library/std/src/panic.rs:359:14
+  22: std::rt::lang_start_internal
+             at /rustc/3ff30e7eafc1da7104c3960187d17939172428ed/library/std/src/rt.rs:171:5
+  23: main
+  24: __libc_start_call_main
+             at ./csu/../sysdeps/nptl/libc_start_call_main.h:58:16
+  25: __libc_start_main_impl
+             at ./csu/../csu/libc-start.c:360:3
+  26: <unknown>
+    Checking user v0.1.0 (/home/ethan/Develop/rust/projects/xvrsix/user)
+error: could not compile `user` (bin "user") due to 2 previous errors
 warning: build failed, waiting for other jobs to finish...
-error: could not compile `user` (bin "sleep" test) due to 4 previous errors
-error: could not compile `user` (bin "user" test) due to 5 previous errors
-error: could not compile `user` (bin "user") due to 4 previous errors
+error: could not compile `user` (bin "sleep") due to 6 previous errors
+error: could not compile `user` (bin "sleep" test) due to 5 previous errors
