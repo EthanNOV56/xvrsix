@@ -1,15 +1,11 @@
-use crate::SpinMutex;
-
 use core::sync::atomic::{AtomicBool, Ordering};
+
+use crate::sync::spinmutex::SpinMutex;
 
 // Long-term locks for processes
 pub struct SleepMutex<T> {
     locked: AtomicBool,
     mutex: SpinMutex<T>,
-
-    // For debugging:
-    name: [u8; 16], // Name of lock.
-    pid: i32,       // Process holding lock
 }
 
 struct SleepMutexGuard<'a, T> {

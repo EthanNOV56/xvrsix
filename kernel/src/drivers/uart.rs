@@ -41,6 +41,7 @@
 
 // void uartstart();
 
+pub fn init() {}
 // void
 // uartinit(void)
 // {

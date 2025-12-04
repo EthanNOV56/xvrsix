@@ -1,12 +1,12 @@
 #![no_std]
 
-pub mod console;
-mod lang_items;
-pub mod param;
-pub mod sbi;
-pub mod syscall;
 #[macro_use]
-pub mod println;
-pub mod memlo;
-pub mod proc;
+pub mod drivers;
+pub mod config;
+pub mod fs;
+mod lang_items;
+pub mod mm;
 pub mod riscv;
+pub mod sync;
+pub mod task;
+pub mod trap;

@@ -1,5 +1,3 @@
-use crate::{NDIRECT, Pipe, SleepMutex};
-
 enum FileType {
     FdNone,
     FdPipe,
@@ -12,10 +10,10 @@ pub struct File {
     ref_count: u32,
     readable: bool,
     writable: bool,
-    pipe: *mut Pipe, // FD_PIPE
-    ip: *mut Inode,  // FD_INODE and FD_DEVICE
-    off: u64,        // FD_INODE
-    major: u16,      // FD_DEVICE
+    // pipe: *mut Pipe, // FD_PIPE
+    ip: *mut Inode, // FD_INODE and FD_DEVICE
+    off: u64,       // FD_INODE
+    major: u16,     // FD_DEVICE
 }
 
 const fn major(dev: usize) -> usize {
@@ -47,13 +45,23 @@ struct InodeInner {
     addrs: [u32; NDIRECT + 1],
 }
 
+use crate::{fs::NDIRECT, param::NDEV, sync::sleepmutex::SleepMutex};
+
+pub static mut DEVSW: [DevSw; NDEV] = [const { DevSw::new() }; NDEV];
+
 // map major device number to device functions.
-struct DevSw;
-impl DevSw {
-    // read: fn(int, uint64, int) -> int,
-    // write: fn(int, uint64, int) -> int,
+pub struct DevSw {
+    pub read: fn(i: usize, j: usize, k: usize) -> usize,
+    pub write: fn(i: usize, j: usize, k: usize) -> usize,
 }
 
-// extern struct devsw devsw[];
+impl DevSw {
+    const fn new() -> Self {
+        DevSw {
+            read: |i, j, k| 0,
+            write: |i, j, k| 0,
+        }
+    }
+}
 
 pub const CONSOLE: usize = 1;

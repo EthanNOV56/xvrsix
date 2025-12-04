@@ -2,23 +2,20 @@
 
 use core::{
     cell::UnsafeCell,
+    marker::PhantomData,
     ops::{Deref, DerefMut},
-    ptr,
     sync::atomic::{AtomicBool, Ordering},
 };
 
 use crate::{
-    Cpu,
-    device::{intr_get, intr_off, intr_on},
-    mycpu,
+    riscv::device::{intr_get, intr_off, intr_on},
+    task::cpu::my_cpu,
 };
 
 pub struct SpinMutex<T> {
     pub locked: AtomicBool,
     inner: UnsafeCell<T>,
-    // For debugging:
-    name: *mut [u8], // Name of lock.
-    cpu: *mut Cpu,   // The cpu holding the lock.
+    _marker: PhantomData<*mut ()>,
 }
 
 struct SpinMutexGuard<'a, T> {
@@ -28,14 +25,14 @@ struct SpinMutexGuard<'a, T> {
 fn push_off() {
     let old = intr_get();
     intr_off();
-    let cpu = unsafe { &mut *mycpu() };
+    let cpu = my_cpu();
     if cpu.intr_depth.fetch_add(1, Ordering::Acquire) == 0 {
         cpu.intr_ena.store(old, Ordering::Relaxed);
     }
 }
 
 fn pop_off() {
-    let cpu = unsafe { &mut *mycpu() };
+    let cpu = my_cpu();
     if intr_get() {
         panic!("pop_off - interruptible");
     }
@@ -52,19 +49,18 @@ fn pop_off() {
 }
 
 impl<T> SpinMutex<T> {
-    fn holding(&self) -> bool {
-        self.locked
-            .fetch_and(self.cpu == mycpu(), Ordering::Acquire)
-    }
+    // fn holding(&self) -> bool {
+    //     self.locked
+    //         .fetch_and(self.cpu == mycpu(), Ordering::Acquire)
+    // }
 }
 
 impl<T> SpinMutex<T> {
-    pub fn new(inner: T, name: *mut [u8]) -> Self {
+    pub const fn new(inner: T) -> Self {
         SpinMutex {
             locked: AtomicBool::new(false),
             inner: UnsafeCell::new(inner),
-            name,
-            cpu: ptr::null_mut(),
+            _marker: PhantomData,
         }
     }
 
@@ -72,9 +68,9 @@ impl<T> SpinMutex<T> {
     // Loops (spins) until the lock is acquired.
     pub fn lock(&self) -> SpinMutexGuard<T> {
         push_off(); // disable interrupts to avoid deadlock.
-        if self.holding() {
-            panic!("lock");
-        }
+        // if self.holding() {
+        //     panic!("lock");
+        // }
 
         // Life is short, I use Rust
         while self
@@ -86,24 +82,24 @@ impl<T> SpinMutex<T> {
         }
 
         // Record info about lock acquisition for holding() and debugging.
-        unsafe {
-            let mut_self = self as *const SpinMutex<T> as *mut SpinMutex<T>;
-            (*mut_self).cpu = mycpu();
-        }
+        // unsafe {
+        //     let mut_self = self as *const SpinMutex<T> as *mut SpinMutex<T>;
+        //     (*mut_self).cpu = mycpu();
+        // }
         SpinMutexGuard { mutex: self }
     }
 }
 
 impl<T> Drop for SpinMutexGuard<'_, T> {
     fn drop(&mut self) {
-        if !self.mutex.holding() {
-            panic!("unlock");
-        }
+        // if !self.mutex.holding() {
+        //     panic!("unlock");
+        // }
 
-        unsafe {
-            let mut_self = self.mutex as *const SpinMutex<T> as *mut SpinMutex<T>;
-            (*mut_self).cpu = ptr::null_mut();
-        }
+        // unsafe {
+        //     let mut_self = self.mutex as *const SpinMutex<T> as *mut SpinMutex<T>;
+        //     (*mut_self).cpu = ptr::null_mut();
+        // }
 
         self.mutex.locked.store(false, Ordering::Release);
 

@@ -35,10 +35,13 @@ SECTIONS
   }
 
   .bss : {
+    __sbss = .;
     . = ALIGN(16);
     *(.sbss .sbss.*) /* do not need to distinguish this from .bss */
     . = ALIGN(16);
     *(.bss .bss.*)
+    . = ALIGN(16);
+    __ebss = .;
   }
 
   PROVIDE(end = .);
