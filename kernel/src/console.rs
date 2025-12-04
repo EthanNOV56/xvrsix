@@ -1,4 +1,4 @@
-use crate::sys_write;
+use crate::syscall::sys_write;
 
 use core::fmt::{self, Write};
 
