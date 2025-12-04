@@ -12,6 +12,8 @@ use kernel::{
     },
 };
 
+use crate::rust_main;
+
 core::arch::global_asm!(include_str!("entry.S"));
 core::arch::global_asm!(include_str!("kernelvec.S"));
 
@@ -34,6 +36,21 @@ impl TimerScratch {
     }
 }
 
+fn zero_bss() {
+    // Defined in kernel.ld
+    unsafe extern "C" {
+        static mut sbss: u8;
+        static mut ebss: u8;
+    }
+    unsafe {
+        core::ptr::write_bytes(
+            &raw mut sbss,
+            0,
+            (&raw mut ebss as *mut u8).offset_from(&raw mut sbss) as usize,
+        );
+    }
+}
+
 // entry.S needs one stack per CPU.
 #[allow(non_upper_case_globals)]
 static mut stack0: [u8; 4096 * NCPU] = [0; 4096 * NCPU];
@@ -42,11 +59,14 @@ static mut stack0: [u8; 4096 * NCPU] = [0; 4096 * NCPU];
 static mut MSCRATCH: [TimerScratch; NCPU] = [const { TimerScratch::new() }; NCPU];
 
 // assembly code in kernelvec.S for machine-mode timer interrupt.
-unsafe extern "C" fn timervec() {}
+unsafe extern "C" {
+    fn timervec();
+}
 
 // entry.S jumps here in machine mode on stack0.
-// #[unsafe(no_mangle)]
-fn start() -> ! {
+#[unsafe(no_mangle)]
+pub fn start() -> ! {
+    zero_bss();
     // set M Previous Privilege mode to Supervisor, for mret.
     let mut x = r_mstatus();
     x &= !MSTATUS_MPP_MASK;
@@ -55,9 +75,6 @@ fn start() -> ! {
 
     // set M Exception Program Counter to main, for mret.
     // requires gcc -mcmodel=medany
-    unsafe extern "C" {
-        fn rust_main();
-    }
     w_mepc(rust_main as usize);
 
     // disable paging for now.

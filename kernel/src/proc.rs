@@ -1,4 +1,4 @@
-use crate::riscv::device::r_tp;
+use crate::{riscv::device::r_tp, sbi::shutdown};
 
 #[repr(C)]
 pub struct Context {
@@ -23,6 +23,11 @@ pub struct Context {
 #[inline(always)]
 pub fn cpu_id() -> usize {
     r_tp()
+}
+
+#[inline(always)]
+pub fn scheduler() -> ! {
+    unimplemented!()
 }
 
 // Per-CPU state.
