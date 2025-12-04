@@ -11,6 +11,7 @@ SECTIONS
   . = BASE_ADDRESS;
 
   .text : {
+    KEEP(*(.text._entry))
     *(.text .text.*)
     . = ALIGN(0x1000);
     _trampoline = .;

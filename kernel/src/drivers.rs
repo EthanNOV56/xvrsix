@@ -1,5 +1,5 @@
 use crate::{
-    file::{CONSOLE, DEVSW},
+    fs::file::{CONSOLE, DEVSW},
     sync::spinmutex::SpinMutex,
 };
 
@@ -33,7 +33,7 @@ fn read(user_dst: usize, dst: usize, len: usize) -> usize {
     let mut target = len as i32;
     // let mut c;
     // let mut cbuf;
-    let mut guard = unsafe { CONS.lock() };
+    // let mut guard = unsafe { CONS.lock() };
     while target > 0 {}
     // while(n > 0){
     //   // wait until interrupt handler has put some

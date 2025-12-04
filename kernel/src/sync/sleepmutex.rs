@@ -13,20 +13,18 @@ struct SleepMutexGuard<'a, T> {
 }
 
 impl<T> SleepMutex<T> {
-    fn holding(&self) -> bool {
-        let _ = self.mutex.lock();
-        self.locked
-            .fetch_and(self.pid == myproc().pid, Ordering::Acquire)
-    }
+    // fn holding(&self) -> bool {
+    //     let _ = self.mutex.lock();
+    //     self.locked
+    //         .fetch_and(self.pid == myproc().pid, Ordering::Acquire)
+    // }
 }
 
 impl<T> SleepMutex<T> {
     pub fn new(inner: T, name: [u8; 16]) -> Self {
         SleepMutex {
             locked: AtomicBool::new(false),
-            mutex: SpinMutex::new(inner, "sleep mutex".as_bytes().into()),
-            name,
-            pid: 0,
+            mutex: SpinMutex::new(inner),
         }
     }
 
@@ -37,9 +35,9 @@ impl<T> SleepMutex<T> {
             .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
             .is_err()
         {
-            sleep();
+            // sleep();
         }
-        self.pid = myproc().pid;
+        // self.pid = myproc().pid;
         SleepMutexGuard { inner: self }
     }
 }
@@ -48,7 +46,6 @@ impl<T> Drop for SleepMutexGuard<'_, T> {
     fn drop(&mut self) {
         let _ = self.inner.mutex.lock();
         self.inner.locked.store(false, Ordering::Release);
-        self.inner.pid = 0;
-        wakeup(self);
+        // wakeup(self);
     }
 }

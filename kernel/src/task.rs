@@ -5,5 +5,9 @@ pub mod trap;
 
 #[inline(always)]
 pub fn scheduler() -> ! {
-    unimplemented!()
+    loop {
+        unsafe {
+            core::arch::asm!("wfi");
+        }
+    }
 }
