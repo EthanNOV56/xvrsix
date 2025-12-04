@@ -1,4 +1,0 @@
-error: failed to parse manifest at `C:\Users\progen002\dev\rust\projects\xvrsix\Cargo.toml`
-
-Caused by:
-  manifest is missing either a `[package]` or a `[workspace]`
