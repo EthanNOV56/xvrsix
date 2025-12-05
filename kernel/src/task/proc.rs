@@ -81,7 +81,7 @@ pub fn sleep<'a, T>(chan: *mut (), g: &mut SpinMutexGuard<'a, T>, lk: &'a SpinMu
 
 // Wake up all processes sleeping on channel chan.
 // Caller should hold the condition lock.
-pub unsafe fn wake_all(chans: *mut ()) {
+pub fn wake_all(chans: *mut ()) {
     unsafe {
         let procs = get_procs();
         procs.as_mut_unchecked().iter_mut().for_each(|p| {

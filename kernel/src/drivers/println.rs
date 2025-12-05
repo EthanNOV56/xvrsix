@@ -1,3 +1,8 @@
+use core::sync::atomic::AtomicBool;
+
+pub const PANICKED: AtomicBool = AtomicBool::new(false);
+pub const PANICKING: AtomicBool = AtomicBool::new(false);
+
 #[macro_export]
 macro_rules! print {
     ($($arg:tt)*) => {{
