@@ -19,6 +19,6 @@ _entry:
     call start
 
     .section .data
-    .align 4
+    align 4
 stack0:
-    .space 1024*16*8
+    .space 1024*16
