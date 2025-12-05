@@ -38,3 +38,6 @@ reg_access!(csr, r, scause);
 
 // Supervisor Trap Value
 reg_access!(csr, r, stval);
+
+// Supervisor Timer Comparison Register
+reg_access!(csr, rw, stimecmp);

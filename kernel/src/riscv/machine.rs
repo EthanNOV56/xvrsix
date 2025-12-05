@@ -15,6 +15,7 @@ reg_access!(csr, w, mepc);
 // Machine-mode Interrupt Enable
 pub const MIE_MEIE: usize = 1 << 11; // external
 pub const MIE_MTIE: usize = 1 << 7; // timer
+pub const MIE_STIE: usize = 1 << 5; // supervisor timer
 pub const MIE_MSIE: usize = 1 << 3; // software
 
 reg_access!(csr, rw, mie);
@@ -31,7 +32,10 @@ reg_access!(csr, w, mscratch);
 reg_access!(csr, rw, mcounteren);
 
 // machine-mode cycle counter
-reg_access!(csr, r, mtime);
+reg_access!(csr, r, time);
 
 // Machine-mode interrupt vector
 reg_access!(csr, w, mtvec);
+
+// Machine Environment Configuration Register
+reg_access!(csr, rw, menvcfg);

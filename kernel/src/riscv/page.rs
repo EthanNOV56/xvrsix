@@ -52,3 +52,15 @@ pub const MAXVA: usize = 1 << (9 + 9 + 9 + 12 - 1);
 
 pub type PteT = u64;
 pub type PagetableT = *mut PteT; // 512 PTEs
+
+// Physical Memory Protection
+reg_access!(csr, w, pmpaddr0);
+reg_access!(csr, w, pmpcfg0);
+
+// flush the TLB.
+#[inline(always)]
+pub fn sfence_vma() {
+    unsafe {
+        core::arch::asm!("sfence.vma zero, zero");
+    }
+}

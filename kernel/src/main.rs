@@ -7,11 +7,13 @@ use kernel::{
     riscv::{
         device::w_tp,
         machine::{
-            MIE_MTIE, MSTATUS_MIE, MSTATUS_MPP_MASK, MSTATUS_MPP_S, r_mie, r_mstatus, w_medeleg,
-            w_mepc, w_mideleg, w_mie, w_mscratch, w_mstatus, w_mtvec,
+            MIE_MTIE, MIE_STIE, MSTATUS_MIE, MSTATUS_MPP_MASK, MSTATUS_MPP_S, r_mcounteren,
+            r_menvcfg, r_mie, r_mstatus, r_time, w_mcounteren, w_medeleg, w_menvcfg, w_mepc,
+            w_mideleg, w_mie, w_mscratch, w_mstatus, w_mtvec,
         },
+        page::{w_pmpaddr0, w_pmpcfg0},
         r_mhartid,
-        supervisor::{SIE_SEIE, SIE_SSIE, SIE_STIE, r_sie, w_satp, w_sie},
+        supervisor::{SIE_SEIE, SIE_SSIE, SIE_STIE, r_sie, w_satp, w_sie, w_stimecmp},
     },
     task::{cpu::cpu_id, scheduler},
 };
@@ -29,14 +31,6 @@ unsafe fn zero_bss() {
         static __sbss: u8;
         static __ebss: u8;
     }
-    let sbss_addr = &__sbss as *const _ as usize;
-    let ebss_addr = &__ebss as *const _ as usize;
-    uart::print("__sbss = 0x");
-    print_hex(sbss_addr);
-    uart::println("");
-    uart::print("__ebss = 0x");
-    print_hex(ebss_addr);
-    uart::println("");
     unsafe {
         let start = &__sbss as *const _ as usize;
         let end = &__ebss as *const _ as usize;
@@ -49,9 +43,6 @@ unsafe fn zero_bss() {
 #[unsafe(no_mangle)]
 #[allow(non_upper_case_globals)]
 static mut stack0: [u8; 4096 * NCPU] = [0; 4096 * NCPU];
-
-// scratch area for timer interrupt, one per CPU.
-static mut TIMER_SCRATCH: [[usize; 5]; NCPU] = [[0; 5]; NCPU];
 
 #[unsafe(naked)]
 #[unsafe(no_mangle)]
@@ -86,11 +77,11 @@ unsafe extern "C" fn timervec() -> ! {
 // entry.S jumps here in machine mode on stack0.
 #[unsafe(no_mangle)]
 pub fn start() -> ! {
-    uart::println("[start] entered");
+    // uart::println("[start] entered");
     unsafe {
         zero_bss();
     }
-    uart::println("[start] zero_bss done");
+    // uart::println("[start] zero_bss done");
     // set M Previous Privilege mode to Supervisor, for mret.
     let mut x = r_mstatus();
     x &= !MSTATUS_MPP_MASK;
@@ -108,6 +99,11 @@ pub fn start() -> ! {
     w_medeleg(0xFFFF);
     w_mideleg(0xFFFF);
     w_sie(r_sie() | SIE_SEIE | SIE_STIE | SIE_SSIE);
+
+    // configure Physical Memory Protection to give supervisor mode
+    // access to all of physical memory.
+    w_pmpaddr0(0x3FFFFFFFFFFFFF);
+    w_pmpcfg0(0xF);
 
     // ask for clock interrupts.
     timer_init();
@@ -127,31 +123,17 @@ pub fn start() -> ! {
 // which turns them into software interrupts for
 // devintr() in trap.rs.
 fn timer_init() {
-    // each CPU has a separate source of timer interrupts.
-    let id = r_mhartid();
+    // enable supervisor-mode timer interrupts.
+    w_mie(r_mie() | MIE_STIE);
 
-    // ask the CLINT for a timer interrupt.
-    const INTERVAL: usize = 1000000; // cycles; about 1/10th second in qemu.
-    unsafe {
-        let curr_time = core::ptr::read_volatile(CLINT_MTIME as *const usize);
-        core::ptr::write_volatile(CLINT_MTIMECMP(id) as *mut usize, curr_time + INTERVAL);
-    }
+    // enable the sstc extension (i.e. stimecmp).
+    w_menvcfg(r_menvcfg() | (1 << 63));
 
-    // prepare information in scratch[] for timervec.
-    unsafe {
-        let scratch = &mut TIMER_SCRATCH[id];
-        scratch[3] = CLINT_MTIMECMP(id) as _;
-        scratch[4] = INTERVAL as _;
-        w_mscratch(scratch as *const _ as _);
-    }
+    // allow supervisor to use stimecmp and time.
+    w_mcounteren(r_mcounteren() | 2);
 
-    // set the machine-mode trap handler.
-    w_mtvec(timervec as *const () as _);
-    // enable machine-mode interrupts.
-    w_mstatus(r_mstatus() | MSTATUS_MIE);
-
-    // enable machine-mode timer interrupts.
-    w_mie(r_mie() | MIE_MTIE);
+    // ask for the very first timer interrupt.
+    w_stimecmp(r_time() + 1000000);
 }
 
 static STARTED: AtomicBool = AtomicBool::new(false);
@@ -194,7 +176,6 @@ fn app_cpu_main(id: usize) {
     // println!("[kernel] Hello, hart{}!", id);
 }
 
-// 改进的串口驱动
 mod uart {
     const UART_BASE: usize = 0x10000000;
 

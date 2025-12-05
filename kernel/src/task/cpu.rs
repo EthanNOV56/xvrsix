@@ -6,6 +6,10 @@ use crate::{
 
 use core::sync::atomic::{AtomicBool, AtomicU32};
 
+lazy_static! {
+    static ref CPUS: [Cpu; NCPU] = [Cpu::new(); NCPU];
+}
+
 // Per-CPU state.
 pub struct Cpu {
     pub curr_proc: Option<Process>, // The process running on this cpu, or null.
@@ -30,8 +34,6 @@ pub fn cpu_id() -> usize {
     r_tp()
 }
 
-static mut CPUS: [Cpu; NCPU] = [const { Cpu::new() }; NCPU];
-
-pub fn my_cpu() -> &'static mut Cpu {
+pub fn curr_cpu() -> &'static mut Cpu {
     unsafe { &mut CPUS[cpu_id()] }
 }
