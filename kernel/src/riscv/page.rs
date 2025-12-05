@@ -1,3 +1,5 @@
+use alloc::sync::Arc;
+
 // use riscv's sv39 page table scheme.
 pub const SATP_SV39: usize = 8 << 60;
 
@@ -51,7 +53,7 @@ pub const fn PX(level: usize, va: usize) -> usize {
 pub const MAXVA: usize = 1 << (9 + 9 + 9 + 12 - 1);
 
 pub type PteT = usize;
-pub type PagetableT = *mut PteT; // 512 PTEs
+pub type PagetableT = Arc<PteT>; // 512 PTEs
 
 // Physical Memory Protection
 reg_access!(csr, w, pmpaddr0);

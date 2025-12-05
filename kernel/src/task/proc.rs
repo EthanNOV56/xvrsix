@@ -1,25 +1,28 @@
+use core::array;
+
 use crate::{
     config::{NOFILE, NPROC},
     fs::file::{File, Inode},
-    mm::{memlo::KSTACK, string::memmove, vm::copyin},
+    mm::memlo::KSTACK,
     riscv::page::PagetableT,
     sync::spinmutex::{SpinMutex, SpinMutexGuard, pop_off, push_off},
     task::{context::Context, cpu::curr_cpu, trap::TrapFrame},
 };
 
+use alloc::sync::Arc;
 use anyhow::Result;
 use lazy_static::lazy_static;
 
 lazy_static! {
-    pub static ref PROCS: [Process; NPROC] = init();
+    pub static ref PROCS: [Arc<Process>; NPROC] = init();
     static ref NEXT_PID: SpinMutex<usize> = SpinMutex::new(1);
     static ref WAIT_LK: SpinMutex<()> = SpinMutex::new(());
 }
 
-fn init() -> [Process; NPROC] {
+fn init() -> [Arc<Process>; NPROC] {
     let _ = *NEXT_PID;
     let _ = *WAIT_LK;
-    (0..NPROC).map(|i| Process::new(i)).collect()
+    array::from_fn(|i| Arc::new(Process::new(i)))
 }
 
 pub enum ProcState {
@@ -34,26 +37,26 @@ pub enum ProcState {
 pub struct Process {
     pub inner: SpinMutex<ProcInner>,
     // these are private to the process, so p->lock need not be held.
-    pub kstack: usize,              // Virtual address of kernel stack
-    pub sz: usize,                  // Size of process memory (bytes)
-    pub pagetable: PagetableT,      // User page table
-    pub trapframe: *mut TrapFrame,  // data page for trampoline.S
-    pub context: Context,           // swtch() here to run process
-    pub ofile: [*mut File; NOFILE], // Open files
-    pub cwd: *mut Inode,            // Current directory
+    pub kstack: usize,                      // Virtual address of kernel stack
+    pub sz: usize,                          // Size of process memory (bytes)
+    pub pagetable: Option<PagetableT>,      // User page table
+    pub trapframe: Option<Arc<TrapFrame>>,  // data page for trampoline.S
+    pub context: Context,                   // swtch() here to run process
+    pub ofile: Option<[Arc<File>; NOFILE]>, //[*mut File; NOFILE], // Open files
+    pub cwd: Option<Arc<Inode>>,            // Current directory
 }
 
 impl Process {
-    pub const fn new(i: usize) -> Self {
+    pub fn new(i: usize) -> Self {
         Self {
             inner: SpinMutex::new(ProcInner::new()),
-            kstack: KSTACK(i - &*PROCS as *const _ as usize),
+            kstack: KSTACK(i - &(*PROCS) as *const _ as usize),
             sz: 0,
-            pagetable: PagetableT::new(),
-            trapframe: ptr::null_mut(),
+            pagetable: None,
+            trapframe: None,
             context: Context::new(),
-            ofile: [ptr::null_mut(); NOFILE],
-            cwd: ptr::null_mut(),
+            ofile: None,
+            cwd: None,
         }
     }
 }
@@ -61,20 +64,20 @@ impl Process {
 // TODO: fix those ugly *mut
 #[repr(C)]
 pub struct ProcInner {
-    pub state: ProcState,     // Process state
-    pub parent: *mut Process, // Parent process
-    pub chan: *mut usize,     // If non-zero, sleeping on chan
-    pub killed: bool,         // If non-zero, have been killed
-    pub xstate: i32,          // Exit status to be returned to parent's wait
-    pub pid: usize,           // Process ID
+    pub state: ProcState,             // Process state
+    pub parent: Option<Arc<Process>>, // Parent process
+    pub chan: Option<usize>,          // If non-zero, sleeping on chan
+    pub killed: bool,                 // If non-zero, have been killed
+    pub xstate: i32,                  // Exit status to be returned to parent's wait
+    pub pid: usize,                   // Process ID
 }
 
 impl ProcInner {
     pub const fn new() -> Self {
         Self {
             state: ProcState::UNUSED,
-            parent: ptr::null_mut(),
-            chan: ptr::null_mut(),
+            parent: None,
+            chan: None,
             killed: false,
             xstate: 0,
             pid: 0,
@@ -83,10 +86,10 @@ impl ProcInner {
 }
 
 // Return the current proc, or None.
-pub fn curr_proc() -> Option<&'static Process> {
+pub fn curr_proc() -> Option<Arc<Process>> {
     push_off();
-    let c = curr_cpu();
-    let p = c.curr_proc.as_ref();
+    let c = curr_cpu().lock();
+    let p = c.curr_proc.clone();
     pop_off();
     p
 }
@@ -106,13 +109,13 @@ pub fn sleep<'a, T>(chan: *mut usize, g: &mut SpinMutexGuard<'a, T>, lk: &'a Spi
     let mut p_lock = p.inner.lock(); //DOC: sleeplock1
     let _ = g;
     // Go to sleep.
-    p_lock.chan = chan;
+    // p_lock.chan = chan;
     p_lock.state = ProcState::SLEEPING;
 
-    sched();
+    // sched();
 
     // Tidy up.
-    p_lock.chan = core::ptr::null_mut();
+    // p_lock.chan = core::ptr::null_mut();
 
     // Reacquire original lock.
     let _ = p_lock;
@@ -122,25 +125,24 @@ pub fn sleep<'a, T>(chan: *mut usize, g: &mut SpinMutexGuard<'a, T>, lk: &'a Spi
 // Wake up all processes sleeping on channel chan.
 // Caller should hold the condition lock.
 pub fn wake_all(chans: *mut usize) {
-    let procs = *PROCS;
-    procs.as_mut_unchecked().iter_mut().for_each(|p| {
-        if let Some(p) = p {
-            let mut guard = p.inner.lock();
-            if matches!(guard.state, ProcState::SLEEPING) && guard.chan == chans {
-                guard.state = ProcState::RUNNABLE;
-            }
-        }
-    });
+    // let procs = &mut (*PROCS);
+    // procs.iter_mut().for_each(|p| {
+    //     let mut guard = p.inner.lock();
+    //     if matches!(guard.state, ProcState::SLEEPING) && guard.chan == chans {
+    //         guard.state = ProcState::RUNNABLE;
+    //     }
+    // });
 }
 
 // Copy from either a user address, or kernel address,
 // depending on usr_src.
 pub fn either_copyin(dst: *mut u8, user_src: bool, src: usize, len: usize) -> Result<()> {
-    let p = curr_proc().unwrap();
-    if user_src {
-        copyin(p.pagetable, dst, src, len)
-    } else {
-        unsafe { memmove(dst, src as *const _, len) };
-        Ok(())
-    }
+    // let p = curr_proc().unwrap();
+    // if user_src {
+    //     copyin(p.pagetable, dst, src, len)
+    // } else {
+    //     unsafe { memmove(dst, src as *const _, len) };
+    //     Ok(())
+    // }
+    Ok(())
 }

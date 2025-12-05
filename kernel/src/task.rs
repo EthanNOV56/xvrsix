@@ -13,7 +13,7 @@ use crate::{
 };
 
 pub fn scheduler() -> ! {
-    let c = curr_cpu();
+    let mut c = curr_cpu().lock();
     loop {
         // The most recent process to run may have had interrupts
         // turned off; enable them to avoid a deadlock if all
@@ -24,14 +24,14 @@ pub fn scheduler() -> ! {
         intr_off();
 
         let mut found = false;
-        for p in *PROCS {
-            let g = p.lock();
+        for p in &(*PROCS) {
+            let mut g = p.inner.lock();
             if matches!(g.state, ProcState::RUNNABLE) {
                 // Switch to chosen process.  It is the process's job
                 // to release its lock and then reacquire it
                 // before jumping back to us.
                 g.state = ProcState::RUNNING;
-                c.proc = p;
+                c.curr_proc = Some(p.clone());
                 unsafe {
                     swtch::swtch(
                         &c.context as *const _ as *mut _,

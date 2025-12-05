@@ -83,6 +83,7 @@ fn consolewrite(user_src: bool, src: usize, n: usize) -> i32 {
     //   }
 
     //   return i;
+    114514
 }
 
 // //

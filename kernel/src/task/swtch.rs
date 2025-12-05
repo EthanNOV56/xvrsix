@@ -22,7 +22,6 @@ pub unsafe extern "C" fn swtch(old: *mut Context, new: *const Context) {
         "sd s9, 88(a0)",
         "sd s10, 96(a0)",
         "sd s11, 104(a0)",
-
         "ld ra, 0(a1)",
         "ld sp, 8(a1)",
         "ld s0, 16(a1)",
@@ -37,12 +36,6 @@ pub unsafe extern "C" fn swtch(old: *mut Context, new: *const Context) {
         "ld s9, 88(a1)",
         "ld s10, 96(a1)",
         "ld s11, 104(a1)",
-
         "ret",
-
-        in("a0") old,
-        in("a1") new,
-
-        clobber_abi("C"),
     );
 }

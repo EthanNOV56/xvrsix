@@ -23,8 +23,11 @@ use core::{
     sync::atomic::{AtomicBool, Ordering},
 };
 
-// core::arch::global_asm!(include_str!("trampoline.S"));
+use crate::uart::{print, println};
+
+core::arch::global_asm!(include_str!("trap.S"));
 core::arch::global_asm!(include_str!("entry.S"));
+const LOGO: &'static str = include_str!("logo.txt");
 
 unsafe fn zero_bss() {
     unsafe extern "C" {
@@ -77,11 +80,9 @@ unsafe extern "C" fn timervec() -> ! {
 // entry.S jumps here in machine mode on stack0.
 #[unsafe(no_mangle)]
 pub fn start() -> ! {
-    // uart::println("[start] entered");
     unsafe {
         zero_bss();
     }
-    // uart::println("[start] zero_bss done");
     // set M Previous Privilege mode to Supervisor, for mret.
     let mut x = r_mstatus();
     x &= !MSTATUS_MPP_MASK;
@@ -139,29 +140,32 @@ fn timer_init() {
 static STARTED: AtomicBool = AtomicBool::new(false);
 
 fn main() -> ! {
-    match cpu_id() {
-        0 => boot_cpu_main(),
-        id => app_cpu_main(id),
-    }
-    scheduler()
+    println("Hello, xvrsix!");
+    println(LOGO);
+    shutdown(0)
+    // match cpu_id() {
+    //     0 => boot_cpu_main(),
+    //     id => app_cpu_main(id),
+    // }
+    // scheduler()
 }
 
 fn boot_cpu_main() {
-    console::init();
-    println!("[kernel] Hello, xvrsix!");
-    kinit(); // physical page allocator
-    kvminit(); // create kernel page table
-    kvminithart(); // turn on paging
-    procinit(); // process table
-    trapinit(); // trap vectors
-    trapinithart(); // install kernel trap vector
-    plicinit(); // set up interrupt controller
-    plicinithart(); // ask PLIC for device interrupts
-    binit(); // buffer cache
-    iinit(); // inode cache
-    fileinit(); // file table
-    virtio_disk_init(); // emulated hard disk
-    userinit(); // first user process
+    // console::init();
+    // println!("[kernel] Hello, xvrsix!");
+    // kinit(); // physical page allocator
+    // kvminit(); // create kernel page table
+    // kvminithart(); // turn on paging
+    // procinit(); // process table
+    // trapinit(); // trap vectors
+    // trapinithart(); // install kernel trap vector
+    // plicinit(); // set up interrupt controller
+    // plicinithart(); // ask PLIC for device interrupts
+    // binit(); // buffer cache
+    // iinit(); // inode cache
+    // fileinit(); // file table
+    // virtio_disk_init(); // emulated hard disk
+    // userinit(); // first user process
     STARTED.store(true, Ordering::SeqCst);
 }
 
@@ -169,8 +173,62 @@ fn app_cpu_main(id: usize) {
     while !STARTED.load(Ordering::SeqCst) {
         core::hint::spin_loop();
     }
-    kvminithart(); // turn on paging
-    trapinithart(); // install kernel trap vector
-    plicinithart(); // ask PLIC for device interrupts
-    println!("[kernel] Hello, hart{}!", id);
+    // kvminithart(); // turn on paging
+    // trapinithart(); // install kernel trap vector
+    // plicinithart(); // ask PLIC for device interrupts
+    // println!("[kernel] Hello, hart{}!", id);
+}
+
+mod uart {
+    const UART_BASE: usize = 0x10000000;
+
+    // 检查发送缓冲区是否为空
+    unsafe fn is_transmit_ready() -> bool {
+        let lsr = (UART_BASE + 5) as *const u8;
+        unsafe { (lsr.read_volatile() & 0x20) != 0 }
+    }
+
+    pub fn putchar(c: u8) {
+        unsafe {
+            // 等待发送缓冲区就绪
+            while !is_transmit_ready() {
+                core::hint::spin_loop();
+            }
+
+            let ptr = UART_BASE as *mut u8;
+            ptr.write_volatile(c);
+
+            // 小延时确保字符发送完成
+            for _ in 0..100 {
+                core::hint::spin_loop();
+            }
+        }
+    }
+
+    pub fn print(s: &str) {
+        for c in s.bytes() {
+            putchar(c);
+        }
+    }
+
+    pub fn println(s: &str) {
+        print(s);
+        putchar(b'\n');
+    }
+}
+
+fn print_hex(n: usize) {
+    let digits = b"0123456789abcdef";
+    for i in (0..16).rev() {
+        let digit = (n >> (i * 4)) & 0xf;
+        uart::putchar(digits[digit as usize]);
+    }
+}
+
+pub fn shutdown(exit_code: u32) -> ! {
+    const VIRT_TEST: usize = 0x100000;
+    unsafe {
+        core::ptr::write_volatile(VIRT_TEST as *mut u32, exit_code | 0x5555);
+    }
+    loop {}
 }

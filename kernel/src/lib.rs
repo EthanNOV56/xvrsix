@@ -1,7 +1,10 @@
 #![no_std]
+#![feature(alloc_error_handler)]
+
+extern crate alloc;
 
 #[macro_use]
-pub mod console;
+// pub mod console;
 pub mod config;
 pub mod fs;
 mod lang_items;

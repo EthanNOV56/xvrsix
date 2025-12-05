@@ -1,21 +1,29 @@
+use alloc::sync::Arc;
+use lazy_static::lazy_static;
+
 use crate::{
     config::NCPU,
     riscv::device::r_tp,
+    sync::spinmutex::SpinMutex,
     task::{context::Context, proc::Process},
 };
 
-use core::sync::atomic::{AtomicBool, AtomicU32};
+use core::{
+    array,
+    sync::atomic::{AtomicBool, AtomicU32},
+};
 
 lazy_static! {
-    pub static ref CPUS: [Cpu; NCPU] = [Cpu::new(); NCPU];
+    pub static ref CPUS: Arc<[SpinMutex<Cpu>; NCPU]> =
+        Arc::new(array::from_fn(|_| SpinMutex::new(Cpu::new())));
 }
 
 // Per-CPU state.
 pub struct Cpu {
-    pub curr_proc: Option<Process>, // The process running on this cpu, or null.
-    pub context: Context,           // swtch() here to enter scheduler().
-    pub intr_depth: AtomicU32,      // Depth of push_off() nesting.
-    pub intr_ena: AtomicBool,       // Were interrupts enabled before push_off()?
+    pub curr_proc: Option<Arc<Process>>, // The process running on this cpu, or null.
+    pub context: Context,                // swtch() here to enter scheduler().
+    pub intr_depth: AtomicU32,           // Depth of push_off() nesting.
+    pub intr_ena: AtomicBool,            // Were interrupts enabled before push_off()?
 }
 
 impl Cpu {
@@ -34,6 +42,6 @@ pub fn cpu_id() -> usize {
     r_tp()
 }
 
-pub fn curr_cpu() -> &'static mut Cpu {
-    unsafe { &mut CPUS[cpu_id()] }
+pub fn curr_cpu() -> &'static SpinMutex<Cpu> {
+    &(*CPUS)[cpu_id()]
 }

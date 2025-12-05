@@ -1,5 +1,6 @@
 use crate::{config::NDEV, fs::NDIRECT, sync::sleepmutex::SleepMutex};
 
+use alloc::sync::Arc;
 use lazy_static::lazy_static;
 
 lazy_static! {
@@ -19,7 +20,7 @@ pub struct File {
     readable: bool,
     writable: bool,
     // pipe: *mut Pipe, // FD_PIPE
-    ip: *mut Inode, // FD_INODE and FD_DEVICE
+    ip: Arc<Inode>, // FD_INODE and FD_DEVICE
     off: u64,       // FD_INODE
     major: u16,     // FD_DEVICE
 }

@@ -15,16 +15,16 @@ pub unsafe fn memcmp(v1: *const u8, v2: *const u8, n: usize) -> bool {
     (0..n).all(|i| v1.add(i).read() == v2.add(i).read())
 }
 
-#[inline]
-pub unsafe fn memmove(dst: *mut u8, src: *const u8, n: usize) -> *mut u8 {
-    ptr::copy(src, dst, n);
-}
+// #[inline]
+// pub unsafe fn memmove(dst: *mut u8, src: *const u8, n: usize) -> *mut u8 {
+//     ptr::copy(src, dst, n);
+// }
 
-// memcpy exists to placate GCC.  Use memmove.
-#[inline]
-pub unsafe fn memcpy(dst: *mut u8, src: *const u8, n: usize) -> *mut u8 {
-    memmove(dst, src, n);
-}
+// // memcpy exists to placate GCC.  Use memmove.
+// #[inline]
+// pub unsafe fn memcpy(dst: *mut u8, src: *const u8, n: usize) -> *mut u8 {
+//     memmove(dst, src, n);
+// }
 
 // int
 // strncmp(const char *p, const char *q, uint n)

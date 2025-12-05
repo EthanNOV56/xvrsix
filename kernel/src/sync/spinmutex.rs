@@ -28,14 +28,14 @@ pub struct SpinMutexGuard<'a, T> {
 pub fn push_off() {
     let old = intr_get();
     intr_off();
-    let cpu = curr_cpu();
+    let cpu = curr_cpu().lock();
     if cpu.intr_depth.fetch_add(1, Ordering::Acquire) == 0 {
         cpu.intr_ena.store(old, Ordering::Relaxed);
     }
 }
 
 pub fn pop_off() {
-    let cpu = curr_cpu();
+    let cpu = curr_cpu().lock();
     if intr_get() {
         // kpanic!("pop_off - interruptible");
     }
@@ -71,7 +71,7 @@ impl<T> SpinMutex<T> {
             .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
             .is_err()
         {
-            unsafe { core::arch::asm!("pause") }
+            core::hint::spin_loop();
         }
 
         SpinMutexGuard { mutex: self }
