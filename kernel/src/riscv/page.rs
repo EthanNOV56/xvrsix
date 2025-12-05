@@ -50,7 +50,7 @@ pub const fn PX(level: usize, va: usize) -> usize {
 // that have the high bit set.
 pub const MAXVA: usize = 1 << (9 + 9 + 9 + 12 - 1);
 
-pub type PteT = u64;
+pub type PteT = usize;
 pub type PagetableT = *mut PteT; // 512 PTEs
 
 // Physical Memory Protection

@@ -1,13 +1,55 @@
 pub mod context;
 pub mod cpu;
 pub mod proc;
+mod swtch;
 pub mod trap;
 
-#[inline(always)]
+use crate::{
+    riscv::device::{intr_off, intr_on},
+    task::{
+        cpu::curr_cpu,
+        proc::{PROCS, ProcState, curr_proc},
+    },
+};
+
 pub fn scheduler() -> ! {
+    let c = curr_cpu();
     loop {
-        unsafe {
-            core::arch::asm!("wfi");
+        // The most recent process to run may have had interrupts
+        // turned off; enable them to avoid a deadlock if all
+        // processes are waiting. Then turn them back off
+        // to avoid a possible race between an interrupt
+        // and wfi.
+        intr_on();
+        intr_off();
+
+        let mut found = false;
+        for p in *PROCS {
+            let g = p.lock();
+            if matches!(g.state, ProcState::RUNNABLE) {
+                // Switch to chosen process.  It is the process's job
+                // to release its lock and then reacquire it
+                // before jumping back to us.
+                g.state = ProcState::RUNNING;
+                c.proc = p;
+                unsafe {
+                    swtch::swtch(
+                        &c.context as *const _ as *mut _,
+                        &p.context as *const _ as *mut _,
+                    );
+                }
+
+                // Process is done running for now.
+                // It should have changed its p->state before coming back.
+                c.curr_proc = None;
+                found = true;
+            }
+        }
+        if !found {
+            // nothing to run; stop running on this core until an interrupt.
+            unsafe {
+                core::arch::asm!("wfi");
+            }
         }
     }
 }

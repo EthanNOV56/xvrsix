@@ -1,3 +1,11 @@
+use crate::{config::NDEV, fs::NDIRECT, sync::sleepmutex::SleepMutex};
+
+use lazy_static::lazy_static;
+
+lazy_static! {
+    static ref DEVSW: [DevSw; NDEV] = [const { DevSw::new() }; NDEV];
+}
+
 enum FileType {
     FdNone,
     FdPipe,
@@ -44,10 +52,6 @@ struct InodeInner {
     size: u32,
     addrs: [u32; NDIRECT + 1],
 }
-
-use crate::{config::NDEV, fs::NDIRECT, sync::sleepmutex::SleepMutex};
-
-pub static mut DEVSW: [DevSw; NDEV] = [const { DevSw::new() }; NDEV];
 
 // map major device number to device functions.
 pub struct DevSw {

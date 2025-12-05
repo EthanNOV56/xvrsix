@@ -46,3 +46,13 @@ pub fn sys_exit(xstate: i32) -> isize {
 pub fn sys_write(fd: usize, buffer: &[u8]) -> isize {
     syscall(SYSCALL_WRITE, [fd, buffer.as_ptr() as usize, buffer.len()])
 }
+
+pub fn shutdown() -> ! {
+    const VIRT_TEST: *mut u32 = 0x100000 as *mut u32;
+    unsafe {
+        core::ptr::write_volatile(VIRT_TEST, 0x5555);
+    }
+    loop {
+        unsafe { core::arch::asm!("wfi") };
+    }
+}

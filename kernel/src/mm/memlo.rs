@@ -68,7 +68,10 @@ pub const fn PLIC_SCLAIM(hart: usize) -> usize {
 // the kernel expects there to be RAM
 // for use by the kernel and user pages
 // from physical address 0x80000000 to PHYSTOP.
-pub const KERNBASE: usize = 0x80000000;
+unsafe extern "C" {
+    static BASE_ADDRESS: usize;
+}
+pub const KERNBASE: usize = unsafe { BASE_ADDRESS };
 pub const PHYSTOP: usize = KERNBASE + 128 * 1024 * 1024;
 
 // map the trampoline page to the highest address,
@@ -91,4 +94,5 @@ pub const fn KSTACK(p: usize) -> usize {
 //   ...
 //   TRAPFRAME (p->trapframe, used by the trampoline)
 //   TRAMPOLINE (the same page as in the kernel)
+#[unsafe(no_mangle)]
 pub const TRAPFRAME: usize = TRAMPOLINE - PGSIZE;

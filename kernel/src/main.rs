@@ -23,7 +23,7 @@ use core::{
     sync::atomic::{AtomicBool, Ordering},
 };
 
-core::arch::global_asm!(include_str!("trampoline.S"));
+// core::arch::global_asm!(include_str!("trampoline.S"));
 core::arch::global_asm!(include_str!("entry.S"));
 
 unsafe fn zero_bss() {
@@ -143,26 +143,25 @@ fn main() -> ! {
         0 => boot_cpu_main(),
         id => app_cpu_main(id),
     }
-    // scheduler()
-    shutdown()
+    scheduler()
 }
 
 fn boot_cpu_main() {
-    // console::init();
-    // println!("[kernel] Hello, xvrsix!");
-    //     kinit();         // physical page allocator
-    //     kvminit();       // create kernel page table
-    //     kvminithart();   // turn on paging
-    //     procinit();      // process table
-    //     trapinit();      // trap vectors
-    //     trapinithart();  // install kernel trap vector
-    //     plicinit();      // set up interrupt controller
-    //     plicinithart();  // ask PLIC for device interrupts
-    //     binit();         // buffer cache
-    //     iinit();         // inode cache
-    //     fileinit();      // file table
-    //     virtio_disk_init(); // emulated hard disk
-    //     userinit();      // first user process
+    console::init();
+    println!("[kernel] Hello, xvrsix!");
+    kinit(); // physical page allocator
+    kvminit(); // create kernel page table
+    kvminithart(); // turn on paging
+    procinit(); // process table
+    trapinit(); // trap vectors
+    trapinithart(); // install kernel trap vector
+    plicinit(); // set up interrupt controller
+    plicinithart(); // ask PLIC for device interrupts
+    binit(); // buffer cache
+    iinit(); // inode cache
+    fileinit(); // file table
+    virtio_disk_init(); // emulated hard disk
+    userinit(); // first user process
     STARTED.store(true, Ordering::SeqCst);
 }
 
@@ -170,18 +169,8 @@ fn app_cpu_main(id: usize) {
     while !STARTED.load(Ordering::SeqCst) {
         core::hint::spin_loop();
     }
-    //     kvminithart();    // turn on paging
-    //     trapinithart();   // install kernel trap vector
-    //     plicinithart();   // ask PLIC for device interrupts
-    // println!("[kernel] Hello, hart{}!", id);
-}
-
-fn shutdown() -> ! {
-    const VIRT_TEST: *mut u32 = 0x100000 as *mut u32;
-    unsafe {
-        core::ptr::write_volatile(VIRT_TEST, 0x5555);
-    }
-    loop {
-        unsafe { core::arch::asm!("wfi") };
-    }
+    kvminithart(); // turn on paging
+    trapinithart(); // install kernel trap vector
+    plicinithart(); // ask PLIC for device interrupts
+    println!("[kernel] Hello, hart{}!", id);
 }

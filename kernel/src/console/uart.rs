@@ -83,7 +83,7 @@ pub fn init() {
 // transmit buf[] to the uart. it blocks if the
 // uart is busy, so it cannot be called from
 // interrupts, only from write() system calls.
-fn uartwrite(buf: &[u8], n: usize) {
+pub fn uartwrite(buf: &[u8], n: usize) {
     let mut guard = TX_LK.lock();
     for i in 0..n {
         while TX_BZ.load(core::sync::atomic::Ordering::Acquire) {
@@ -98,8 +98,7 @@ fn uartwrite(buf: &[u8], n: usize) {
 // interrupts, for use by kernel printf() and
 // to echo characters. it spins waiting for the uart's
 // output register to be empty.
-// void
-fn uartputc_sync(c: u8) {
+pub fn uartputc_sync(c: u8) {
     if !PANICKING.load(core::sync::atomic::Ordering::Acquire) {
         push_off();
     }
@@ -119,9 +118,7 @@ fn uartputc_sync(c: u8) {
 }
 
 // try to read one input character from the UART.
-// return -1 if none is waiting.
-// int
-fn uartgetc() -> Option<u8> {
+pub fn uartgetc() -> Option<u8> {
     if (read_reg(LSR) & LSR_RX_READY) != 0 {
         Some(read_reg(RHR))
     } else {
@@ -132,8 +129,7 @@ fn uartgetc() -> Option<u8> {
 // handle a uart interrupt, raised because input has
 // arrived, or the uart is ready for more output, or
 // both. called from devintr().
-// void
-fn uartintr() {
+pub fn uartintr() {
     read_reg(ISR); // acknowledge the interrupt
     let mut g = TX_LK.lock();
     if (read_reg(LSR) & LSR_RX_READY) != 0 {

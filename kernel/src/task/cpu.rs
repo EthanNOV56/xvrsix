@@ -7,7 +7,7 @@ use crate::{
 use core::sync::atomic::{AtomicBool, AtomicU32};
 
 lazy_static! {
-    static ref CPUS: [Cpu; NCPU] = [Cpu::new(); NCPU];
+    pub static ref CPUS: [Cpu; NCPU] = [Cpu::new(); NCPU];
 }
 
 // Per-CPU state.
