@@ -45,7 +45,7 @@ struct InodeInner {
     addrs: [u32; NDIRECT + 1],
 }
 
-use crate::{fs::NDIRECT, param::NDEV, sync::sleepmutex::SleepMutex};
+use crate::{config::NDEV, fs::NDIRECT, sync::sleepmutex::SleepMutex};
 
 pub static mut DEVSW: [DevSw; NDEV] = [const { DevSw::new() }; NDEV];
 

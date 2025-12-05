@@ -3,7 +3,7 @@
 
 use kernel::{
     config::NCPU,
-    memlo::{CLINT_MTIME, CLINT_MTIMECMP},
+    mm::memlo::{CLINT_MTIME, CLINT_MTIMECMP},
     riscv::{
         device::w_tp,
         machine::{
@@ -13,28 +13,30 @@ use kernel::{
         r_mhartid,
         supervisor::{SIE_SEIE, SIE_SSIE, SIE_STIE, r_sie, w_satp, w_sie},
     },
+    task::{cpu::cpu_id, scheduler},
 };
 
 use core::{
     arch::naked_asm,
-    sync::atomic::{AtomicBool, AtomicU8, Ordering},
+    sync::atomic::{AtomicBool, Ordering},
 };
 
+core::arch::global_asm!(include_str!("trampoline.S"));
 core::arch::global_asm!(include_str!("entry.S"));
 
-// #[used]
-// #[link_section = ".bss.start_marker"]
-// static SBSS: u8 = 0;
-
-// #[used]
-// #[link_section = ".bss.end_marker"]
-// static EBSS: u8 = 0;
-
 unsafe fn zero_bss() {
-    extern "C" {
+    unsafe extern "C" {
         static __sbss: u8;
         static __ebss: u8;
     }
+    let sbss_addr = &__sbss as *const _ as usize;
+    let ebss_addr = &__ebss as *const _ as usize;
+    uart::print("__sbss = 0x");
+    print_hex(sbss_addr);
+    uart::println("");
+    uart::print("__ebss = 0x");
+    print_hex(ebss_addr);
+    uart::println("");
     unsafe {
         let start = &__sbss as *const _ as usize;
         let end = &__ebss as *const _ as usize;
@@ -43,6 +45,8 @@ unsafe fn zero_bss() {
 }
 
 // entry.S needs one stack per CPU.
+#[used]
+#[unsafe(no_mangle)]
 #[allow(non_upper_case_globals)]
 static mut stack0: [u8; 4096 * NCPU] = [0; 4096 * NCPU];
 
@@ -53,33 +57,28 @@ static mut TIMER_SCRATCH: [[usize; 5]; NCPU] = [[0; 5]; NCPU];
 #[unsafe(no_mangle)]
 unsafe extern "C" fn timervec() -> ! {
     naked_asm!(
-         // start.rs has set up the memory that mscratch points to:
-         // scratch[0,8,16] : register save area.
-         // scratch[32] : address of CLINT's MTIMECMP register.
-         // scratch[40] : desired interval between interrupts.
-
+        // start.rs has set up the memory that mscratch points to:
+        // scratch[0,8,16] : register save area.
+        // scratch[32] : address of CLINT's MTIMECMP register.
+        // scratch[40] : desired interval between interrupts.
         "csrrw a0, mscratch, a0",
         "sd a1, 0(a0)",
         "sd a2, 8(a0)",
-        "sd a3, 16(a0)"
-
+        "sd a3, 16(a0)",
         // schedule the next timer interrupt
-         // by adding interval to mtimecmp.
+        // by adding interval to mtimecmp.
         "ld a1, 32(a0)", // CLINT_MTIMECMP(hart)
         "ld a2, 40(a0)", // interval
         "ld a3, 0(a1)",
         "add a3, a3, a2",
         "sd a3, 0(a1)",
-
-         // raise a supervisor software interrupt.
+        // raise a supervisor software interrupt.
         "li a1, 2",
         "csrw sip, a1",
-
         "ld a3, 16(a0)",
         "ld a2, 8(a0)",
         "ld a1, 0(a0)",
         "csrrw a0, mscratch, a0",
-
         "mret",
     )
 }
@@ -87,9 +86,11 @@ unsafe extern "C" fn timervec() -> ! {
 // entry.S jumps here in machine mode on stack0.
 #[unsafe(no_mangle)]
 pub fn start() -> ! {
+    uart::println("[start] entered");
     unsafe {
         zero_bss();
     }
+    uart::println("[start] zero_bss done");
     // set M Previous Privilege mode to Supervisor, for mret.
     let mut x = r_mstatus();
     x &= !MSTATUS_MPP_MASK;
@@ -98,7 +99,7 @@ pub fn start() -> ! {
 
     // set M Exception Program Counter to main, for mret.
     // requires gcc -mcmodel=medany
-    w_mepc(main as usize);
+    w_mepc(main as *const () as _);
 
     // disable paging for now.
     w_satp(0);
@@ -145,7 +146,7 @@ fn timer_init() {
     }
 
     // set the machine-mode trap handler.
-    w_mtvec(timervec as _);
+    w_mtvec(timervec as *const () as _);
     // enable machine-mode interrupts.
     w_mstatus(r_mstatus() | MSTATUS_MIE);
 
@@ -155,17 +156,18 @@ fn timer_init() {
 
 static STARTED: AtomicBool = AtomicBool::new(false);
 
-pub fn main() -> ! {
+fn main() -> ! {
     match cpu_id() {
         0 => boot_cpu_main(),
         id => app_cpu_main(id),
     }
-    scheduler()
+    // scheduler()
+    shutdown()
 }
 
 fn boot_cpu_main() {
-    console::init();
-    println!("[kernel] Hello, xvrsix!");
+    // console::init();
+    // println!("[kernel] Hello, xvrsix!");
     //     kinit();         // physical page allocator
     //     kvminit();       // create kernel page table
     //     kvminithart();   // turn on paging
@@ -189,5 +191,62 @@ fn app_cpu_main(id: usize) {
     //     kvminithart();    // turn on paging
     //     trapinithart();   // install kernel trap vector
     //     plicinithart();   // ask PLIC for device interrupts
-    println!("[kernel] Hello, hart{}!", id);
+    // println!("[kernel] Hello, hart{}!", id);
+}
+
+// 改进的串口驱动
+mod uart {
+    const UART_BASE: usize = 0x10000000;
+
+    // 检查发送缓冲区是否为空
+    unsafe fn is_transmit_ready() -> bool {
+        let lsr = (UART_BASE + 5) as *const u8;
+        (lsr.read_volatile() & 0x20) != 0
+    }
+
+    pub fn putchar(c: u8) {
+        unsafe {
+            // 等待发送缓冲区就绪
+            while !is_transmit_ready() {
+                core::hint::spin_loop();
+            }
+
+            let ptr = UART_BASE as *mut u8;
+            ptr.write_volatile(c);
+
+            // 小延时确保字符发送完成
+            for _ in 0..100 {
+                core::hint::spin_loop();
+            }
+        }
+    }
+
+    pub fn print(s: &str) {
+        for c in s.bytes() {
+            putchar(c);
+        }
+    }
+
+    pub fn println(s: &str) {
+        print(s);
+        putchar(b'\n');
+    }
+}
+
+fn print_hex(n: usize) {
+    let digits = b"0123456789abcdef";
+    for i in (0..16).rev() {
+        let digit = (n >> (i * 4)) & 0xf;
+        unsafe { uart::putchar(digits[digit as usize]) };
+    }
+}
+
+fn shutdown() -> ! {
+    const VIRT_TEST: *mut u32 = 0x100000 as *mut u32;
+    unsafe {
+        core::ptr::write_volatile(VIRT_TEST, 0x5555);
+    }
+    loop {
+        unsafe { core::arch::asm!("wfi") };
+    }
 }

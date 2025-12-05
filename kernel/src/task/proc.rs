@@ -1,6 +1,6 @@
 use crate::{
     config::NOFILE,
-    file::{File, Inode},
+    fs::file::{File, Inode},
     riscv::page::PagetableT,
     sync::spinmutex::SpinMutex,
     task::{context::Context, trap::TrapFrame},

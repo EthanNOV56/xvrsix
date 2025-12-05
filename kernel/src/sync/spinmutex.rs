@@ -18,7 +18,7 @@ pub struct SpinMutex<T> {
     _marker: PhantomData<*mut ()>,
 }
 
-struct SpinMutexGuard<'a, T> {
+pub struct SpinMutexGuard<'a, T> {
     mutex: &'a SpinMutex<T>,
 }
 
