@@ -142,12 +142,12 @@ fn consolewrite(user_src: bool, src: usize, n: usize) -> i32 {
 //   return target - n;
 // }
 
-// //
-// // the console input interrupt handler.
-// // uartintr() calls this for each input character.
-// // do erase/kill processing, append to cons.buf,
-// // wake up consoleread() if a whole line has arrived.
-// //
+//
+// the console input interrupt handler.
+// uartintr() calls this for each input character.
+// do erase/kill processing, append to cons.buf,
+// wake up consoleread() if a whole line has arrived.
+//
 // void
 // consoleintr(int c)
 // {

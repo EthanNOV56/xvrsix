@@ -8,6 +8,7 @@ use crate::{
     task::proc::{sleep, wake_all},
 };
 
+use alloc::sync::Arc;
 use lazy_static::lazy_static;
 
 use core::sync::atomic::{AtomicBool, AtomicUsize};
@@ -15,16 +16,16 @@ use core::sync::atomic::{AtomicBool, AtomicUsize};
 // the UART control registers are memory-mapped
 // at address UART0. this macro returns the
 // address of one of the registers.
-pub const unsafe fn reg(reg: usize) -> *mut u8 {
-    unsafe { (UART0 as *mut u8).add(reg) }
+pub const unsafe fn reg(r: usize) -> *mut u8 {
+    unsafe { (UART0 as *mut u8).add(r) }
 }
 
-pub const fn read_reg(reg: usize) -> u8 {
-    unsafe { *reg(reg) }
+pub const fn read_reg(r: usize) -> u8 {
+    unsafe { *(reg(r)) }
 }
 
-pub const fn write_reg(reg: usize, value: u8) {
-    unsafe { *reg(reg) = value }
+pub const fn write_reg(r: usize, value: u8) {
+    unsafe { *reg(r) = value }
 }
 
 // the UART control registers.
@@ -77,7 +78,7 @@ pub fn init() {
     // enable transmit and receive interrupts.
     write_reg(IER, IER_TX_ENABLE | IER_RX_ENABLE);
 
-    let _ = UART_LK.lock();
+    let _ = *(UART_LK).lock();
 }
 
 // transmit buf[] to the uart. it blocks if the
@@ -87,7 +88,7 @@ pub fn uartwrite(buf: &[u8], n: usize) {
     let mut guard = TX_LK.lock();
     for i in 0..n {
         while TX_BZ.load(core::sync::atomic::Ordering::Acquire) {
-            sleep(TX_CH, &mut guard, &TX_LK);
+            sleep(Some(Arc::new(TX_CH)), &mut guard, &TX_LK);
         }
         write_reg(THR, buf[i]);
         TX_BZ.store(false, core::sync::atomic::Ordering::Release);

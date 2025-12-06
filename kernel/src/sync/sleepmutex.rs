@@ -1,7 +1,9 @@
-use core::sync::atomic::{AtomicBool, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+use alloc::sync::Arc;
 
 use crate::{
-    sync::spinmutex::SpinMutex,
+    sync::{channel::Channel, spinmutex::SpinMutex},
     task::proc::{sleep, wake_all},
 };
 
@@ -30,7 +32,7 @@ impl<T> SleepMutex<T> {
             .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
             .is_err()
         {
-            sleep(&self as *const _ as *mut _, &mut g, &self.mutex);
+            sleep(self as *const _ as _, &mut g, &self.mutex);
         }
         SleepMutexGuard { inner: self }
     }

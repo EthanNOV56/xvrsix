@@ -5,8 +5,11 @@ use crate::{
     fs::file::{File, Inode},
     mm::memlo::KSTACK,
     riscv::page::PagetableT,
-    sync::spinmutex::{SpinMutex, SpinMutexGuard, pop_off, push_off},
-    task::{context::Context, cpu::curr_cpu, trap::TrapFrame},
+    sync::{
+        channel::Channel,
+        spinmutex::{SpinMutex, SpinMutexGuard, pop_off, push_off},
+    },
+    task::{context::Context, cpu::curr_cpu, swtch::swtch, trap::TrapFrame},
 };
 
 use alloc::sync::Arc;
@@ -66,18 +69,18 @@ impl Process {
 pub struct ProcInner {
     pub state: ProcState,             // Process state
     pub parent: Option<Arc<Process>>, // Parent process
-    pub chan: Option<usize>,          // If non-zero, sleeping on chan
-    pub killed: bool,                 // If non-zero, have been killed
+    pub chan: Channel,                // If Some, sleeping on chan
+    pub killed: bool,                 // If true, have been killed
     pub xstate: i32,                  // Exit status to be returned to parent's wait
     pub pid: usize,                   // Process ID
 }
 
 impl ProcInner {
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             state: ProcState::UNUSED,
             parent: None,
-            chan: None,
+            chan: Channel::default(),
             killed: false,
             xstate: 0,
             pid: 0,
@@ -96,7 +99,7 @@ pub fn curr_proc() -> Option<Arc<Process>> {
 
 // Sleep on channel chan, releasing condition lock lk.
 // Re-acquires lk when awakened.
-pub fn sleep<'a, T>(chan: *mut usize, g: &mut SpinMutexGuard<'a, T>, lk: &'a SpinMutex<T>) {
+pub fn sleep<'a, T>(chan: usize, g: &mut SpinMutexGuard<'a, T>, lk: &'a SpinMutex<T>) {
     let p = curr_proc().unwrap();
 
     // Must acquire p->lock in order to
@@ -109,17 +112,46 @@ pub fn sleep<'a, T>(chan: *mut usize, g: &mut SpinMutexGuard<'a, T>, lk: &'a Spi
     let mut p_lock = p.inner.lock(); //DOC: sleeplock1
     let _ = g;
     // Go to sleep.
-    // p_lock.chan = chan;
+    p_lock.chan.set(chan);
     p_lock.state = ProcState::SLEEPING;
 
-    // sched();
+    sched();
 
     // Tidy up.
-    // p_lock.chan = core::ptr::null_mut();
+    p_lock.chan.set_none();
 
     // Reacquire original lock.
     let _ = p_lock;
     *g = lk.lock();
+}
+
+// Switch to scheduler.  Must hold only p->lock
+// and have changed proc->state. Saves and restores
+// intena because intena is a property of this
+// kernel thread, not this CPU. It should
+// be proc->intena and proc->noff, but that would
+// break in the few places where a lock is held but
+// there's no process.
+fn sched() {
+    let p = curr_proc().unwrap();
+    // if(!holding(&p->lock))
+    //   panic("sched p->lock");
+    // if(mycpu()->noff != 1)
+    //   panic("sched locks");
+    // if(p->state == RUNNING)
+    //   panic("sched running");
+    // if(intr_get())
+    //   panic("sched interruptible");
+
+    let mut c = curr_cpu().lock();
+    let intena = c.intr_ena.load(core::sync::atomic::Ordering::Acquire);
+    unsafe {
+        swtch(&p.context as *const _ as *mut _, &mut c.context as *mut _);
+    }
+    curr_cpu()
+        .lock()
+        .intr_ena
+        .store(intena, core::sync::atomic::Ordering::Relaxed);
 }
 
 // Wake up all processes sleeping on channel chan.

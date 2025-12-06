@@ -3,6 +3,7 @@
 
 use kernel::{
     config::NCPU,
+    logger::{self, *},
     mm::memlo::{CLINT_MTIME, CLINT_MTIMECMP},
     riscv::{
         device::w_tp,
@@ -16,6 +17,7 @@ use kernel::{
         supervisor::{SIE_SEIE, SIE_SSIE, SIE_STIE, r_sie, w_satp, w_sie, w_stimecmp},
     },
     task::{cpu::cpu_id, scheduler},
+    uart::println,
 };
 
 use core::{
@@ -23,16 +25,14 @@ use core::{
     sync::atomic::{AtomicBool, Ordering},
 };
 
-use crate::uart::{print, println};
-
 core::arch::global_asm!(include_str!("trap.S"));
 core::arch::global_asm!(include_str!("entry.S"));
 const LOGO: &'static str = include_str!("logo.txt");
 
 unsafe fn zero_bss() {
     unsafe extern "C" {
-        static __sbss: u8;
-        static __ebss: u8;
+        static __sbss: usize;
+        static __ebss: usize;
     }
     unsafe {
         let start = &__sbss as *const _ as usize;
@@ -140,8 +140,31 @@ fn timer_init() {
 static STARTED: AtomicBool = AtomicBool::new(false);
 
 fn main() -> ! {
+    unsafe extern "C" {
+        static stext: usize; // begin addr of text segment
+        static etext: usize; // end addr of text segment
+        static srodata: usize; // start addr of Read-Only data segment
+        static erodata: usize; // end addr of Read-Only data ssegment
+        static sdata: usize; // start addr of data segment
+        static edata: usize; // end addr of data segment
+        static __sbss: usize; // start addr of BSS segment
+        static __ebss: usize; // end addr of BSS segment
+        static boot_stack_lower_bound: usize; // stack lower bound
+        static boot_stack_top: usize; // stack top
+    }
+    logger::init();
     println("Hello, xvrsix!");
     println(LOGO);
+    unsafe {
+        trace!("[kernel] .text [{:#x}, {:#x})", stext, etext);
+        debug!("[kernel] .rodata [{:#x}, {:#x})", srodata, erodata);
+        info!("[kernel] .data [{:#x}, {:#x})", sdata, edata);
+        warn!(
+            "[kernel] boot_stack top=bottom={:#x}, lower_bound={:#x}",
+            boot_stack_top, boot_stack_lower_bound
+        );
+        error!("[kernel] .bss [{:#x}, {:#x})", __sbss, __ebss);
+    }
     shutdown(0)
     // match cpu_id() {
     //     0 => boot_cpu_main(),
@@ -177,52 +200,6 @@ fn app_cpu_main(id: usize) {
     // trapinithart(); // install kernel trap vector
     // plicinithart(); // ask PLIC for device interrupts
     // println!("[kernel] Hello, hart{}!", id);
-}
-
-mod uart {
-    const UART_BASE: usize = 0x10000000;
-
-    // 检查发送缓冲区是否为空
-    unsafe fn is_transmit_ready() -> bool {
-        let lsr = (UART_BASE + 5) as *const u8;
-        unsafe { (lsr.read_volatile() & 0x20) != 0 }
-    }
-
-    pub fn putchar(c: u8) {
-        unsafe {
-            // 等待发送缓冲区就绪
-            while !is_transmit_ready() {
-                core::hint::spin_loop();
-            }
-
-            let ptr = UART_BASE as *mut u8;
-            ptr.write_volatile(c);
-
-            // 小延时确保字符发送完成
-            for _ in 0..100 {
-                core::hint::spin_loop();
-            }
-        }
-    }
-
-    pub fn print(s: &str) {
-        for c in s.bytes() {
-            putchar(c);
-        }
-    }
-
-    pub fn println(s: &str) {
-        print(s);
-        putchar(b'\n');
-    }
-}
-
-fn print_hex(n: usize) {
-    let digits = b"0123456789abcdef";
-    for i in (0..16).rev() {
-        let digit = (n >> (i * 4)) & 0xf;
-        uart::putchar(digits[digit as usize]);
-    }
 }
 
 pub fn shutdown(exit_code: u32) -> ! {

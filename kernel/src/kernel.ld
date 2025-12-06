@@ -10,6 +10,7 @@ SECTIONS
    */
   . = BASE_ADDRESS;
 
+  stext = .;
   .text : {
     KEEP(*(.text._entry))
     *(.text .text.*)
@@ -21,6 +22,8 @@ SECTIONS
     PROVIDE(etext = .);
   }
 
+  etext = .;
+  srodata = .;
   .rodata : {
     . = ALIGN(16);
     *(.srodata .srodata.*) /* do not need to distinguish this from .rodata */
@@ -28,6 +31,8 @@ SECTIONS
     *(.rodata .rodata.*)
   }
 
+  erodata = .;
+  sdata = .;
   .data : {
     . = ALIGN(16);
     *(.sdata .sdata.*) /* do not need to distinguish this from .data */
@@ -35,6 +40,7 @@ SECTIONS
     *(.data .data.*)
   }
 
+  edata = .;
   .bss : {
     __sbss = .;
     . = ALIGN(16);
