@@ -68,7 +68,7 @@ debug: build
 		tmux -2 attach-session -d
 
 ifndef CPUS
-CPUS := 1
+CPUS := 8
 endif
 
 QEMUOPTS = -machine virt -bios none -kernel $(KERNEL_ELF) -m 128M -smp $(CPUS) -nographic

@@ -144,15 +144,17 @@ fn sched() {
     // if(intr_get())
     //   panic("sched interruptible");
 
-    let mut c = curr_cpu().lock();
+    let mut c = unsafe { curr_cpu().exclusive() };
     let intena = c.intr_ena.load(core::sync::atomic::Ordering::Acquire);
     unsafe {
         swtch(&p.context as *const _ as *mut _, &mut c.context as *mut _);
     }
-    curr_cpu()
-        .lock()
-        .intr_ena
-        .store(intena, core::sync::atomic::Ordering::Relaxed);
+    unsafe {
+        curr_cpu()
+            .exclusive()
+            .intr_ena
+            .store(intena, core::sync::atomic::Ordering::Relaxed);
+    }
 }
 
 // Wake up all processes sleeping on channel chan.

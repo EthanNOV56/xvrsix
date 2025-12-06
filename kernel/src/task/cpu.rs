@@ -3,6 +3,7 @@ use lazy_static::lazy_static;
 
 use crate::{
     config::NCPU,
+    dbg::debugln,
     riscv::device::r_tp,
     sync::spinmutex::SpinMutex,
     task::{context::Context, proc::Process},
@@ -14,8 +15,11 @@ use core::{
 };
 
 lazy_static! {
-    pub static ref CPUS: Arc<[SpinMutex<Cpu>; NCPU]> =
-        Arc::new(array::from_fn(|_| SpinMutex::new(Cpu::new())));
+    pub static ref CPUS: [SpinMutex<Cpu>; NCPU] = cpus_init();
+}
+
+fn cpus_init() -> [SpinMutex<Cpu>; NCPU] {
+    array::from_fn(|_| SpinMutex::new(Cpu::new()))
 }
 
 // Per-CPU state.
@@ -27,7 +31,8 @@ pub struct Cpu {
 }
 
 impl Cpu {
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
+        // debugln("cpu new");
         Self {
             curr_proc: None,
             context: Context::new(),
@@ -43,5 +48,6 @@ pub fn cpu_id() -> usize {
 }
 
 pub fn curr_cpu() -> &'static SpinMutex<Cpu> {
-    &(*CPUS)[cpu_id()]
+    let cpus = &(*CPUS);
+    &cpus[cpu_id()]
 }

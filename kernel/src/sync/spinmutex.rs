@@ -8,6 +8,7 @@ use core::{
 };
 
 use crate::{
+    dbg::debugln,
     riscv::device::{intr_get, intr_off, intr_on},
     task::cpu::curr_cpu,
 };
@@ -28,17 +29,16 @@ pub struct SpinMutexGuard<'a, T> {
 pub fn push_off() {
     let old = intr_get();
     intr_off();
-    let cpu = curr_cpu().lock();
-    if cpu.intr_depth.fetch_add(1, Ordering::Acquire) == 0 {
-        cpu.intr_ena.store(old, Ordering::Relaxed);
+    unsafe {
+        let cpu = curr_cpu().exclusive();
+        if cpu.intr_depth.fetch_add(1, Ordering::Acquire) == 0 {
+            cpu.intr_ena.store(old, Ordering::Relaxed);
+        }
     }
 }
 
 pub fn pop_off() {
-    let cpu = curr_cpu().lock();
-    if intr_get() {
-        // kpanic!("pop_off - interruptible");
-    }
+    let cpu = unsafe { curr_cpu().exclusive() };
 
     match cpu.intr_depth.fetch_sub(1, Ordering::Release) {
         0 => todo!(), //kpanic!("pop_off"),
@@ -52,7 +52,8 @@ pub fn pop_off() {
 }
 
 impl<T> SpinMutex<T> {
-    pub const fn new(inner: T) -> Self {
+    pub fn new(inner: T) -> Self {
+        // debugln("mutex new");
         SpinMutex {
             locked: AtomicBool::new(false),
             inner: UnsafeCell::new(inner),
@@ -64,7 +65,6 @@ impl<T> SpinMutex<T> {
     // Loops (spins) until the lock is acquired.
     pub fn lock(&self) -> SpinMutexGuard<'_, T> {
         push_off(); // disable interrupts to avoid deadlock.
-
         // Life is short, I use Rust
         while self
             .locked
@@ -75,6 +75,10 @@ impl<T> SpinMutex<T> {
         }
 
         SpinMutexGuard { mutex: self }
+    }
+
+    pub unsafe fn exclusive(&self) -> &mut T {
+        unsafe { &mut *self.inner.get() }
     }
 }
 

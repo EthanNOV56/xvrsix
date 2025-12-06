@@ -1,9 +1,14 @@
 //! Global logger
-use log::*;
 
+use crate::console::println;
+
+use lazy_static::lazy_static;
+use log::*;
 pub use log::{debug, error, info, trace, warn};
 
-use crate::console::uart::println;
+lazy_static! {
+    static ref LOGGER: SimpleLogger = SimpleLogger;
+}
 
 /// a simple logger
 struct SimpleLogger;
@@ -37,8 +42,7 @@ impl Log for SimpleLogger {
 
 /// initiate logger
 pub fn init() {
-    static LOGGER: SimpleLogger = SimpleLogger;
-    log::set_logger(&LOGGER).unwrap();
+    log::set_logger(&*LOGGER).unwrap();
     log::set_max_level(match option_env!("LOG") {
         Some("ERROR") => LevelFilter::Error,
         Some("WARN") => LevelFilter::Warn,

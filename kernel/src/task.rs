@@ -6,6 +6,7 @@ pub mod trap;
 
 use crate::{
     riscv::device::{intr_off, intr_on},
+    syscall::shutdown,
     task::{
         cpu::curr_cpu,
         proc::{PROCS, ProcState, curr_proc},

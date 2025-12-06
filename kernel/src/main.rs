@@ -23,11 +23,8 @@ use kernel::{
 
 use core::{
     arch::naked_asm,
-    ptr::addr_of,
-    sync::atomic::{AtomicBool, Ordering},
+    sync::atomic::{AtomicBool, AtomicU8, Ordering},
 };
-
-use crate::uart::print;
 
 core::arch::global_asm!(include_str!("trap.S"));
 core::arch::global_asm!(include_str!("entry.S"));
@@ -141,63 +138,27 @@ fn timer_init() {
     w_stimecmp(r_time() + 1000000);
 }
 
+const CPU: u8 = 8;
 static STARTED: AtomicBool = AtomicBool::new(false);
+static CPU_CNT: AtomicU8 = AtomicU8::new(0);
 
 fn main() -> ! {
-    unsafe extern "C" {
-        static stext: u8; // begin addr of text segment
-        static etext: u8; // end addr of text segment
-        static srodata: u8; // start addr of Read-Only data segment
-        static erodata: u8; // end addr of Read-Only data ssegment
-        static sdata: u8; // start addr of data segment
-        static edata: u8; // end addr of data segment
-        static __sbss: u8; // start addr of BSS segment
-        static __ebss: u8; // end addr of BSS segment
-        static boot_stack_lower_bound: u8; // stack lower bound
-        static boot_stack_top: u8; // stack top
+    match cpu_id() {
+        0 => boot_cpu_main(),
+        id => app_cpu_main(id),
     }
-    print("hello");
-    // logger::init();
-    // console::init();
-    println!("Hello, xvrsix!");
-    println!("{}", LOGO);
-
-    trace!(
-        "[kernel] .text [{:#x}, {:#x})",
-        addr_of!(stext) as usize,
-        addr_of!(etext) as usize
-    );
-    debug!(
-        "[kernel] .rodata [{:#x}, {:#x})",
-        addr_of!(srodata) as usize,
-        addr_of!(erodata) as usize
-    );
-    info!(
-        "[kernel] .data [{:#x}, {:#x})",
-        addr_of!(sdata) as usize,
-        addr_of!(edata) as usize
-    );
-    warn!(
-        "[kernel] boot_stack top=bottom={:#x}, lower_bound={:#x}",
-        addr_of!(boot_stack_top) as usize,
-        addr_of!(boot_stack_lower_bound) as usize
-    );
-    error!(
-        "[kernel] .bss [{:#x}, {:#x})",
-        addr_of!(__sbss) as usize,
-        addr_of!(__ebss) as usize
-    );
-
+    while CPU_CNT.load(Ordering::Relaxed) < CPU {
+        spin();
+    }
     shutdown(0)
-    // match cpu_id() {
-    //     0 => boot_cpu_main(),
-    //     id => app_cpu_main(id),
-    // }
     // scheduler()
 }
 
 fn boot_cpu_main() {
-    // console::init();
+    logger::init();
+    console::init();
+    println!("Hello, xvrsix!");
+    println!("{}", LOGO);
     // println!("[kernel] Hello, xvrsix!");
     // kinit(); // physical page allocator
     // kvminit(); // create kernel page table
@@ -213,6 +174,7 @@ fn boot_cpu_main() {
     // virtio_disk_init(); // emulated hard disk
     // userinit(); // first user process
     STARTED.store(true, Ordering::SeqCst);
+    CPU_CNT.fetch_add(1, Ordering::Relaxed);
 }
 
 fn app_cpu_main(id: usize) {
@@ -222,7 +184,8 @@ fn app_cpu_main(id: usize) {
     // kvminithart(); // turn on paging
     // trapinithart(); // install kernel trap vector
     // plicinithart(); // ask PLIC for device interrupts
-    // println!("[kernel] Hello, hart{}!", id);
+    println!("Hello, hart{}!", id);
+    CPU_CNT.fetch_add(1, Ordering::Relaxed);
 }
 
 pub fn shutdown(exit_code: u32) -> ! {
@@ -233,40 +196,6 @@ pub fn shutdown(exit_code: u32) -> ! {
     loop {}
 }
 
-mod uart {
-    const UART_BASE: usize = 0x10000000;
-
-    // 检查发送缓冲区是否为空
-    fn is_transmit_ready() -> bool {
-        let lsr = (UART_BASE + 5) as *const u8;
-        unsafe { (lsr.read_volatile() & 0x20) != 0 }
-    }
-
-    pub fn putchar(c: u8) {
-        unsafe {
-            // 等待发送缓冲区就绪
-            while !is_transmit_ready() {
-                core::hint::spin_loop();
-            }
-
-            let ptr = UART_BASE as *mut u8;
-            ptr.write_volatile(c);
-
-            // 小延时确保字符发送完成
-            for _ in 0..100 {
-                core::hint::spin_loop();
-            }
-        }
-    }
-
-    pub fn print(s: &str) {
-        for c in s.bytes() {
-            putchar(c);
-        }
-    }
-
-    pub fn println(s: &str) {
-        print(s);
-        putchar(b'\n');
-    }
+fn spin() {
+    core::hint::spin_loop();
 }

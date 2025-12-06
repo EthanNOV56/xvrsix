@@ -1,5 +1,3 @@
-use core::fmt::{self, Write};
-
 //
 // Console input and output, to the uart.
 // Reads are line at a time.
@@ -12,6 +10,7 @@ use core::fmt::{self, Write};
 //
 use crate::{
     console::uart::uartputc_sync,
+    dbg::debugln,
     sync::spinmutex::SpinMutex,
     task::proc::{procdump, wake_all},
 };
@@ -21,21 +20,6 @@ use lazy_static::lazy_static;
 pub mod uart;
 #[macro_use]
 pub mod println;
-
-struct Stdout;
-
-impl Write for Stdout {
-    fn write_str(&mut self, s: &str) -> fmt::Result {
-        for c in s.chars() {
-            consputc(c as usize);
-        }
-        Ok(())
-    }
-}
-
-pub fn kprint(args: fmt::Arguments) {
-    Stdout.write_fmt(args).unwrap();
-}
 
 const BACKSPACE: usize = 0x100; // erase the last output character
 // Control-x
@@ -212,10 +196,8 @@ pub fn consoleintr(c: u8) {
     }
 }
 
-// void
 pub fn init() {
-    let _l = (*CONS).lock();
-
+    let _g = CONS.lock();
     uart::init();
 
     // connect read and write system calls
@@ -227,17 +209,13 @@ pub fn init() {
 #[macro_export]
 macro_rules! print {
     ($($arg:tt)*) => {{
-        $crate::console::kprint(format_args!($($arg)*));
+        $crate::console::println::kprint(format_args!($($arg)*));
     }};
 }
 
 #[macro_export]
 macro_rules! println {
-    () => {
-        $crate::print!("\n")
-    };
-    ($($arg:tt)*) => {{
-        $crate::console::kprint(format_args!($($arg)*));
-        $crate::console::kprint(format_args!("\n"));
-    }};
+    ($fmt: literal $(, $($arg: tt)+)?) => {
+        $crate::console::println::kprint(format_args!(concat!($fmt, "\n") $(, $($arg)+)?))
+    }
 }

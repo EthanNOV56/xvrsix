@@ -1,4 +1,7 @@
-use core::sync::atomic::AtomicBool;
+use core::{
+    fmt::{self, Write},
+    sync::atomic::AtomicBool,
+};
 
 use lazy_static::lazy_static;
 
@@ -11,7 +14,23 @@ static DIGITS: [u8; 16] = [
 ];
 
 lazy_static! {
-    static ref PR: (bool, SpinMutex<()>) = (false, SpinMutex::new(()));
+    static ref PR: SpinMutex<()> = SpinMutex::new(());
+}
+
+struct Stdout;
+
+impl Write for Stdout {
+    fn write_str(&mut self, s: &str) -> fmt::Result {
+        for c in s.chars() {
+            consputc(c as usize);
+        }
+        Ok(())
+    }
+}
+
+pub fn kprint(args: fmt::Arguments) {
+    let l = PR.lock();
+    Stdout.write_fmt(args).unwrap();
 }
 
 // static void
