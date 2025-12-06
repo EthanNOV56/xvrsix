@@ -2,7 +2,7 @@
 // low-level driver routines for 16550a UART.
 //
 use crate::{
-    drivers::println::{PANICKED, PANICKING},
+    console::{consoleintr, println::PANICKED},
     mm::memlo::UART0,
     sync::spinmutex::{SpinMutex, pop_off, push_off},
     task::proc::{sleep, wake_all},
@@ -16,16 +16,12 @@ use core::sync::atomic::{AtomicBool, AtomicUsize};
 // the UART control registers are memory-mapped
 // at address UART0. this macro returns the
 // address of one of the registers.
-pub const unsafe fn reg(r: usize) -> *mut u8 {
-    unsafe { (UART0 as *mut u8).add(r) }
+fn read_reg(reg: usize) -> u8 {
+    unsafe { core::ptr::read_volatile((UART0 + reg) as *const u8) }
 }
 
-pub const fn read_reg(r: usize) -> u8 {
-    unsafe { *(reg(r)) }
-}
-
-pub const fn write_reg(r: usize, value: u8) {
-    unsafe { *reg(r) = value }
+fn write_reg(reg: usize, value: u8) {
+    unsafe { core::ptr::write_volatile((UART0 + reg) as *mut u8, value) }
 }
 
 // the UART control registers.
@@ -46,14 +42,22 @@ const LCR_BAUD_LATCH: u8 = 1 << 7; // special mode to set baud rate
 const LSR: usize = 5; // line status register
 const LSR_RX_READY: u8 = 1 << 0; // input is waiting to be read from RHR
 const LSR_TX_IDLE: u8 = 1 << 5; // THR can accept another character to send
+const UART_TX_BUF_SIZE: usize = 32;
+
+// struct UartBuf {
+//     pub buf: [u8; UART_TX_BUF_SIZE],
+//     pub w: usize,
+//     pub r: usize,
+// }
 
 // for sending threads to synchronize with uart "ready" interrupts.
 lazy_static! {
-    static ref TX_LK: SpinMutex<()> = SpinMutex::new(());
-    static ref UART_LK: SpinMutex<()> = SpinMutex::new(());
+    static ref UART_TX_LK: SpinMutex<()> = SpinMutex::new(());
+    static ref UART_TX_BUF: SpinMutex<[u8; UART_TX_BUF_SIZE]> =
+        SpinMutex::new([0; UART_TX_BUF_SIZE]);
+    static ref UART_TX_W: AtomicUsize = AtomicUsize::new(0); // write next to uart_tx_buf[uart_tx_w % UART_TX_BUF_SIZE]
+    static ref UART_TX_R: AtomicUsize = AtomicUsize::new(0); // read next from uart_tx_buf[uart_tx_r % UART_TX_BUF_SIZE]
 }
-const TX_BZ: AtomicBool = AtomicBool::new(false); // is the UART busy sending?
-const TX_CH: AtomicUsize = AtomicUsize::new(0); // &tx_chan is the "wait channel"
 
 pub fn init() {
     // disable interrupts.
@@ -78,21 +82,37 @@ pub fn init() {
     // enable transmit and receive interrupts.
     write_reg(IER, IER_TX_ENABLE | IER_RX_ENABLE);
 
-    let _ = *(UART_LK).lock();
+    let _l = (*UART_TX_LK).lock();
 }
 
-// transmit buf[] to the uart. it blocks if the
-// uart is busy, so it cannot be called from
-// interrupts, only from write() system calls.
-pub fn uartwrite(buf: &[u8], n: usize) {
-    let mut guard = TX_LK.lock();
-    for i in 0..n {
-        while TX_BZ.load(core::sync::atomic::Ordering::Acquire) {
-            sleep(Some(Arc::new(TX_CH)), &mut guard, &TX_LK);
-        }
-        write_reg(THR, buf[i]);
-        TX_BZ.store(false, core::sync::atomic::Ordering::Release);
+// add a character to the output buffer and tell the
+// UART to start sending if it isn't already.
+// blocks if the output buffer is full.
+// because it may block, it can't be called
+// from interrupts; it's only suitable for use
+// by write().
+fn uartputc(c: u8) {
+    let mut g = UART_TX_LK.lock();
+
+    if PANICKED.load(core::sync::atomic::Ordering::Acquire) {
+        panic!("PANICKED");
     }
+
+    while UART_TX_W.load(core::sync::atomic::Ordering::Acquire)
+        == UART_TX_R.load(core::sync::atomic::Ordering::Acquire) + UART_TX_BUF_SIZE
+    {
+        // buffer is full.
+        // wait for uartstart() to open up space in the buffer.
+        sleep(
+            UART_TX_R.load(core::sync::atomic::Ordering::Acquire),
+            &mut g,
+            &(*UART_TX_LK),
+        );
+    }
+    UART_TX_BUF.lock()[UART_TX_W.load(core::sync::atomic::Ordering::Acquire) % UART_TX_BUF_SIZE] =
+        c;
+    UART_TX_W.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+    uartstart();
 }
 
 // write a byte to the uart without using
@@ -100,12 +120,10 @@ pub fn uartwrite(buf: &[u8], n: usize) {
 // to echo characters. it spins waiting for the uart's
 // output register to be empty.
 pub fn uartputc_sync(c: u8) {
-    if !PANICKING.load(core::sync::atomic::Ordering::Acquire) {
-        push_off();
-    }
+    push_off();
 
     if PANICKED.load(core::sync::atomic::Ordering::Acquire) {
-        loop {} //TODO: Implement panic handling
+        panic!("Panic occurred");
     }
     // wait for UART to set Transmit Holding Empty in LSR.
     while (read_reg(LSR) & LSR_TX_IDLE) == 0 {
@@ -113,8 +131,38 @@ pub fn uartputc_sync(c: u8) {
     }
     write_reg(THR, c);
 
-    if !PANICKING.load(core::sync::atomic::Ordering::Acquire) {
-        pop_off();
+    pop_off();
+}
+
+// if the UART is idle, and a character is waiting
+// in the transmit buffer, send it.
+// caller must hold uart_tx_lock.
+// called from both the top- and bottom-half.
+fn uartstart() {
+    loop {
+        if UART_TX_W.load(core::sync::atomic::Ordering::Acquire)
+            == UART_TX_R.load(core::sync::atomic::Ordering::Acquire)
+        {
+            // transmit buffer is empty.
+            read_reg(ISR);
+            return;
+        }
+
+        if read_reg(LSR) & LSR_TX_IDLE == 0 {
+            // the UART transmit holding register is full,
+            // so we cannot give it another byte.
+            // it will interrupt when it's ready for a new byte.
+            return;
+        }
+
+        let c = UART_TX_BUF.lock()
+            [UART_TX_R.load(core::sync::atomic::Ordering::Acquire) % UART_TX_BUF_SIZE];
+        UART_TX_R.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+
+        // maybe uartputc() is waiting for space in the buffer.
+        wake_all(UART_TX_R.load(core::sync::atomic::Ordering::Acquire));
+
+        write_reg(THR, c);
     }
 }
 
@@ -131,15 +179,25 @@ pub fn uartgetc() -> Option<u8> {
 // arrived, or the uart is ready for more output, or
 // both. called from devintr().
 pub fn uartintr() {
-    read_reg(ISR); // acknowledge the interrupt
-    let mut g = TX_LK.lock();
-    if (read_reg(LSR) & LSR_RX_READY) != 0 {
-        TX_BZ.store(false, core::sync::atomic::Ordering::Relaxed);
-        wake_all(&mut TX_CH as *mut _ as _);
+    // read and process incoming characters.
+    loop {
+        while let Some(c) = uartgetc() {
+            consoleintr(c);
+        }
+
+        // send buffered characters.
+        let g = UART_TX_LK.lock();
+        uartstart();
     }
-    let _ = g;
-    // read and process incoming characters, if any.
-    while let Some(c) = uartgetc() {
-        consoleintr(c);
+}
+
+pub fn print(s: &str) {
+    for c in s.bytes() {
+        uartputc(c);
     }
+}
+
+pub fn println(s: &str) {
+    print(s);
+    uartputc(b'\n');
 }

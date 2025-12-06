@@ -2,6 +2,7 @@ use core::array;
 
 use crate::{
     config::{NOFILE, NPROC},
+    console::uart::println,
     fs::file::{File, Inode},
     mm::memlo::KSTACK,
     riscv::page::PagetableT,
@@ -156,14 +157,14 @@ fn sched() {
 
 // Wake up all processes sleeping on channel chan.
 // Caller should hold the condition lock.
-pub fn wake_all(chans: *mut usize) {
-    // let procs = &mut (*PROCS);
-    // procs.iter_mut().for_each(|p| {
-    //     let mut guard = p.inner.lock();
-    //     if matches!(guard.state, ProcState::SLEEPING) && guard.chan == chans {
-    //         guard.state = ProcState::RUNNABLE;
-    //     }
-    // });
+pub fn wake_all(chans: usize) {
+    let procs = &(*PROCS);
+    procs.iter().for_each(|p| {
+        let mut guard = p.inner.lock();
+        if matches!(guard.state, ProcState::SLEEPING) && guard.chan.is(chans) {
+            guard.state = ProcState::RUNNABLE;
+        }
+    });
 }
 
 // Copy from either a user address, or kernel address,
@@ -177,4 +178,17 @@ pub fn either_copyin(dst: *mut u8, user_src: bool, src: usize, len: usize) -> Re
     //     Ok(())
     // }
     Ok(())
+}
+
+// Print a process listing to console.  For debugging.
+// Runs when user types ^P on console.
+// No lock to avoid wedging a stuck machine further.
+pub fn procdump() {
+    println("");
+    (*PROCS).iter().for_each(|p| {
+        let i = p.inner.lock();
+        if !matches!(i.state, ProcState::UNUSED) {
+            // println!("{} {} {}", i.pid, i.state, i.name);
+        }
+    });
 }

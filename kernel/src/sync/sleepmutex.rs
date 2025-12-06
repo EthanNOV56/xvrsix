@@ -42,6 +42,6 @@ impl<T> Drop for SleepMutexGuard<'_, T> {
     fn drop(&mut self) {
         let _ = self.inner.mutex.lock();
         self.inner.locked.store(false, Ordering::Release);
-        wake_all(self as *mut Self as *mut _);
+        wake_all(self as *mut _ as usize);
     }
 }

@@ -13,14 +13,22 @@ impl Channel {
         Self(ptr)
     }
 
+    #[inline]
+    pub fn is(&self, v: usize) -> bool {
+        self.0.load(core::sync::atomic::Ordering::Acquire) == v
+    }
+
+    #[inline]
     pub fn is_none(&self) -> bool {
-        self.0.load(core::sync::atomic::Ordering::Acquire) == 0
+        self.is(0)
     }
 
-    pub fn set(&mut self, ptr: usize) {
-        self.0.store(ptr, core::sync::atomic::Ordering::Relaxed);
+    #[inline]
+    pub fn set(&mut self, v: usize) {
+        self.0.store(v, core::sync::atomic::Ordering::Relaxed);
     }
 
+    #[inline]
     pub fn set_none(&mut self) {
         self.set(0);
     }

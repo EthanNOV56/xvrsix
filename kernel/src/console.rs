@@ -1,3 +1,5 @@
+use core::fmt::{self, Write};
+
 //
 // Console input and output, to the uart.
 // Reads are line at a time.
@@ -8,16 +10,34 @@
 //   control-d -- end of file
 //   control-p -- print process list
 //
+use crate::{
+    console::uart::uartputc_sync,
+    sync::spinmutex::SpinMutex,
+    task::proc::{procdump, wake_all},
+};
 
 use lazy_static::lazy_static;
-
-use crate::{console::uart::uartputc_sync, sync::spinmutex::SpinMutex};
 
 pub mod uart;
 #[macro_use]
 pub mod println;
 
-const BACKSPACE: u8 = 0x100; // erase the last output character
+struct Stdout;
+
+impl Write for Stdout {
+    fn write_str(&mut self, s: &str) -> fmt::Result {
+        for c in s.chars() {
+            consputc(c as usize);
+        }
+        Ok(())
+    }
+}
+
+pub fn kprint(args: fmt::Arguments) {
+    Stdout.write_fmt(args).unwrap();
+}
+
+const BACKSPACE: usize = 0x100; // erase the last output character
 // Control-x
 #[allow(non_snake_case)]
 const fn C(x: u8) -> u8 {
@@ -30,7 +50,7 @@ const fn C(x: u8) -> u8 {
 // interrupts, e.g. by printf and to echo input
 // characters.
 //
-fn consputc(c: u8) {
+fn consputc(c: usize) {
     match c {
         BACKSPACE => {
             // if the user typed backspace, overwrite with a space.
@@ -39,12 +59,12 @@ fn consputc(c: u8) {
             uartputc_sync(b'\x08');
         }
         _ => {
-            uartputc_sync(c);
+            uartputc_sync(c as _);
         }
     }
 }
 
-// input circular buffer
+// input
 const INPUT_BUF_SIZE: usize = 128;
 #[repr(C)]
 struct Cons {
@@ -144,65 +164,80 @@ fn consolewrite(user_src: bool, src: usize, n: usize) -> i32 {
 
 //
 // the console input interrupt handler.
-// uartintr() calls this for each input character.
+// uartintr() calls this for input character.
 // do erase/kill processing, append to cons.buf,
 // wake up consoleread() if a whole line has arrived.
 //
-// void
-// consoleintr(int c)
-// {
-//   acquire(&cons.lock);
+pub fn consoleintr(c: u8) {
+    let mut cons = CONS.lock();
+    if c == C(b'P')
+    // Print process list.
+    {
+        procdump();
+    } else if c == C(b'U')
+    // Kill line.
+    {
+        while cons.e != cons.w && cons.buf[(cons.e as usize - 1) % INPUT_BUF_SIZE] != b'\n' {
+            cons.e -= 1;
+            consputc(BACKSPACE);
+        }
+    } else if c == C(b'H') // Backspace
+        || c == b'\x7f'
+    // Delete key
+    {
+        if cons.e != cons.w {
+            cons.e -= 1;
+            consputc(BACKSPACE);
+        }
+    } else {
+        if c != 0 && ((cons.e - cons.r) as usize) < INPUT_BUF_SIZE {
+            if c == b'\r' {
+                let c = b'\n';
+            }
 
-//   switch(c){
-//   case C('P'):  // Print process list.
-//     procdump();
-//     break;
-//   case C('U'):  // Kill line.
-//     while(cons.e != cons.w &&
-//           cons.buf[(cons.e-1) % INPUT_BUF_SIZE] != '\n'){
-//       cons.e--;
-//       consputc(BACKSPACE);
-//     }
-//     break;
-//   case C('H'): // Backspace
-//   case '\x7f': // Delete key
-//     if(cons.e != cons.w){
-//       cons.e--;
-//       consputc(BACKSPACE);
-//     }
-//     break;
-//   default:
-//     if(c != 0 && cons.e-cons.r < INPUT_BUF_SIZE){
-//       c = (c == '\r') ? '\n' : c;
+            // echo back to the user.
+            consputc(c as _);
 
-//       // echo back to the user.
-//       consputc(c);
+            // store for consumption by consoleread().
+            let cursor = cons.e as usize % INPUT_BUF_SIZE;
+            cons.buf[cursor] = c;
+            cons.e += 1;
 
-//       // store for consumption by consoleread().
-//       cons.buf[cons.e++ % INPUT_BUF_SIZE] = c;
-
-//       if(c == '\n' || c == C('D') || cons.e-cons.r == INPUT_BUF_SIZE){
-//         // wake up consoleread() if a whole line (or end-of-file)
-//         // has arrived.
-//         cons.w = cons.e;
-//         wakeup(&cons.r);
-//       }
-//     }
-//     break;
-//   }
-
-//   release(&cons.lock);
-// }
+            if c == b'\n' || c == C(b'D') || ((cons.e - cons.r) as usize) == INPUT_BUF_SIZE {
+                // wake up consoleread() if a whole line (or end-of-file) has arrived.
+                cons.w = cons.e;
+                wake_all(cons.r as _);
+            }
+        }
+    }
+}
 
 // void
-// consoleinit(void)
-// {
-//   initlock(&cons.lock, "cons");
+pub fn init() {
+    let _l = (*CONS).lock();
 
-//   uartinit();
+    uart::init();
 
-//   // connect read and write system calls
-//   // to consoleread and consolewrite.
-//   devsw[CONSOLE].read = consoleread;
-//   devsw[CONSOLE].write = consolewrite;
-// }
+    // connect read and write system calls
+    // to consoleread and consolewrite.
+    //   devsw[CONSOLE].read = consoleread;
+    //   devsw[CONSOLE].write = consolewrite;
+}
+
+#[macro_export]
+macro_rules! print {
+    ($($arg:tt)*) => {{
+        $crate::console::kprint(format_args!($($arg)*));
+    }};
+}
+
+#[macro_export]
+macro_rules! println {
+    () => {
+        $crate::print!("\n")
+    };
+    ($($arg:tt)*) => {{
+        $crate::console::kprint(format_args!($($arg)*));
+        $crate::console::kprint(format_args!("\n"));
+    }};
+}

@@ -1,5 +1,7 @@
 use core::panic::PanicInfo;
 
+use crate::syscall::shutdown;
+
 #[panic_handler]
 fn panic(info: &PanicInfo) -> ! {
     // if let Some(loc) = info.location() {
@@ -12,5 +14,5 @@ fn panic(info: &PanicInfo) -> ! {
     // } else {
     //     println!("[kernel] Panicked: {}", info.message());
     // }
-    loop {}
+    shutdown()
 }

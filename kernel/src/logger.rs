@@ -3,7 +3,7 @@ use log::*;
 
 pub use log::{debug, error, info, trace, warn};
 
-use crate::println;
+use crate::console::uart::println;
 
 /// a simple logger
 struct SimpleLogger;
