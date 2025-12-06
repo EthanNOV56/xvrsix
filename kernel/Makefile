@@ -67,9 +67,7 @@ debug: build
 		tmux split-window -h "riscv64-unknown-elf-gdb -ex 'file $(KERNEL_ELF)' -ex 'set arch riscv:rv64' -ex 'target remote localhost:1234'" && \
 		tmux -2 attach-session -d
 
-ifndef CPUS
-CPUS := 8
-endif
+CPUS := $(or $(core),1)
 
 QEMUOPTS = -machine virt -bios none -kernel $(KERNEL_ELF) -m 128M -smp $(CPUS) -nographic
 # QEMUOPTS += -drive file=$(KERNEL_BIN),if=none,format=raw,id=x0

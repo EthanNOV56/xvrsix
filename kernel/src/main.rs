@@ -3,16 +3,12 @@
 
 use kernel::{
     config::NCPU,
-    console::{self, uart::uartputc_sync},
-    logger::{self, *},
-    mm::memlo::{CLINT_MTIME, CLINT_MTIMECMP},
-    println,
+    console, logger, println,
     riscv::{
         device::w_tp,
         machine::{
-            MIE_MTIE, MIE_STIE, MSTATUS_MIE, MSTATUS_MPP_MASK, MSTATUS_MPP_S, r_mcounteren,
-            r_menvcfg, r_mie, r_mstatus, r_time, w_mcounteren, w_medeleg, w_menvcfg, w_mepc,
-            w_mideleg, w_mie, w_mscratch, w_mstatus, w_mtvec,
+            MIE_STIE, MSTATUS_MPP_MASK, MSTATUS_MPP_S, r_mcounteren, r_menvcfg, r_mie, r_mstatus,
+            r_time, w_mcounteren, w_medeleg, w_menvcfg, w_mepc, w_mideleg, w_mie, w_mstatus,
         },
         page::{w_pmpaddr0, w_pmpcfg0},
         r_mhartid,
@@ -26,7 +22,6 @@ use core::{
     sync::atomic::{AtomicBool, AtomicU8, Ordering},
 };
 
-core::arch::global_asm!(include_str!("trap.S"));
 core::arch::global_asm!(include_str!("entry.S"));
 const LOGO: &'static str = include_str!("logo.txt");
 
@@ -138,16 +133,19 @@ fn timer_init() {
     w_stimecmp(r_time() + 1000000);
 }
 
-const CPU: u8 = 8;
 static STARTED: AtomicBool = AtomicBool::new(false);
 static CPU_CNT: AtomicU8 = AtomicU8::new(0);
 
 fn main() -> ! {
+    let cpu = option_env!("core").unwrap_or("1").parse().unwrap();
+    if cpu > 8 {
+        panic!("CPU count must be less than or equal to 8");
+    }
     match cpu_id() {
         0 => boot_cpu_main(),
         id => app_cpu_main(id),
     }
-    while CPU_CNT.load(Ordering::Relaxed) < CPU {
+    while CPU_CNT.load(Ordering::Relaxed) < cpu {
         spin();
     }
     shutdown(0)
