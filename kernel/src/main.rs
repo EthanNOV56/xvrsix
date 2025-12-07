@@ -2,8 +2,11 @@
 #![no_main]
 
 use kernel::{
+    addr,
     config::NCPU,
-    console, logger, println,
+    console, logger,
+    mm::{frame, heap},
+    println,
     riscv::{
         device::w_tp,
         machine::{
@@ -26,13 +29,9 @@ core::arch::global_asm!(include_str!("entry.S"));
 const LOGO: &'static str = include_str!("logo.txt");
 
 unsafe fn zero_bss() {
-    unsafe extern "C" {
-        static __sbss: usize;
-        static __ebss: usize;
-    }
     unsafe {
-        let start = &__sbss as *const _ as usize;
-        let end = &__ebss as *const _ as usize;
+        let start = addr!(__sbss);
+        let end = addr!(__ebss);
         core::ptr::write_bytes(start as *mut u8, 0, end - start);
     }
 }
@@ -156,9 +155,8 @@ fn boot_cpu_main() {
     logger::init();
     console::init();
     println!("Hello, xvrsix!");
-    println!("{}", LOGO);
-    // println!("[kernel] Hello, xvrsix!");
-    // kinit(); // physical page allocator
+    heap::init();
+    // frame::init(); // physical page allocator
     // kvminit(); // create kernel page table
     // kvminithart(); // turn on paging
     // procinit(); // process table
@@ -171,13 +169,14 @@ fn boot_cpu_main() {
     // fileinit(); // file table
     // virtio_disk_init(); // emulated hard disk
     // userinit(); // first user process
+    println!("{}", LOGO);
     STARTED.store(true, Ordering::SeqCst);
     CPU_CNT.fetch_add(1, Ordering::Relaxed);
 }
 
 fn app_cpu_main(id: usize) {
     while !STARTED.load(Ordering::SeqCst) {
-        core::hint::spin_loop();
+        spin();
     }
     // kvminithart(); // turn on paging
     // trapinithart(); // install kernel trap vector
@@ -194,6 +193,7 @@ pub fn shutdown(exit_code: u32) -> ! {
     loop {}
 }
 
+#[inline(always)]
 fn spin() {
     core::hint::spin_loop();
 }

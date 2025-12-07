@@ -17,6 +17,16 @@ pub mod syscall;
 pub mod task;
 pub mod trap;
 
+#[macro_export]
+macro_rules! addr {
+    ($sym: ident) => {{
+        unsafe extern "C" {
+            static $sym: usize;
+        }
+        core::ptr::addr_of!($sym) as usize
+    }};
+}
+
 mod dbg {
     const UART_BASE: usize = 0x10000000;
 

@@ -8,6 +8,7 @@ use core::{
 };
 
 use crate::{
+    console::uart::println,
     dbg::debugln,
     riscv::device::{intr_get, intr_off, intr_on},
     task::cpu::curr_cpu,
@@ -31,17 +32,29 @@ pub fn push_off() {
     intr_off();
     unsafe {
         let cpu = curr_cpu().exclusive();
-        if cpu.intr_depth.fetch_add(1, Ordering::Acquire) == 0 {
-            cpu.intr_ena.store(old, Ordering::Relaxed);
+        let old = intr_get();
+        if cpu.intr_depth.fetch_add(1, Ordering::AcqRel) == 0 {
+            cpu.intr_ena.store(old, Ordering::Release);
+        } else {
+            if old {
+                intr_on();
+            }
         }
     }
 }
 
 pub fn pop_off() {
+    let caller = core::panic::Location::caller();
     let cpu = unsafe { curr_cpu().exclusive() };
 
-    match cpu.intr_depth.fetch_sub(1, Ordering::Release) {
-        0 => todo!(), //kpanic!("pop_off"),
+    let prev_depth = cpu.intr_depth.fetch_sub(1, Ordering::Release);
+
+    match prev_depth {
+        0 => panic!(
+            "pop_off: unbalanced pop at {}:{}",
+            caller.file(),
+            caller.line()
+        ),
         1 => {
             if cpu.intr_ena.load(Ordering::Relaxed) {
                 intr_on();
@@ -73,7 +86,6 @@ impl<T> SpinMutex<T> {
         {
             core::hint::spin_loop();
         }
-
         SpinMutexGuard { mutex: self }
     }
 
