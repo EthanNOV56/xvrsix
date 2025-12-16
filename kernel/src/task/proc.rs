@@ -2,7 +2,7 @@ use crate::{
     config::{NOFILE, NPROC},
     console::uart::println,
     fs::file::{File, Inode},
-    mm::{memlo::KSTACK, page_table::PageTable},
+    mm::{frame::frame_alloc, memlo::KSTACK, page_table::PageTable},
     sync::{
         channel::Channel,
         spinmutex::{SpinMutex, SpinMutexGuard, pop_off, push_off},
@@ -20,7 +20,7 @@ lazy_static! {
     pub static ref PROCS: [Arc<Process>; NPROC] = proc_init();
     static ref NEXT_PID: SpinMutex<usize> = SpinMutex::new(1);
     static ref WAIT_LK: SpinMutex<()> = SpinMutex::new(());
-    // static ref USER_INIT: Arc<Process> =
+    pub static ref USER_INIT: Arc<Process> = userinit();
 }
 
 fn proc_init() -> [Arc<Process>; NPROC] {
@@ -34,21 +34,17 @@ pub fn init() {
 }
 
 // Set up first user process.
-pub fn userinit() {
-    //   struct proc *p;
-
-    //   p = allocproc();
-    //   initproc = p;
-
-    //   p->cwd = namei("/");
-
-    //   p->state = RUNNABLE;
-
-    //   release(&p->lock);
+fn userinit() -> Arc<Process> {
+    let mut p = allocproc().unwrap();
+    p.cwd = namei("/");
+    let g = p.inner.lock();
+    g.state = ProcState::RUNNABLE;
+    p
 }
 
 pub enum ProcState {
     UNUSED,
+    USED,
     SLEEPING,
     RUNNABLE,
     RUNNING,
@@ -208,4 +204,42 @@ pub fn procdump() {
             // println!("{} {} {}", i.pid, i.state, i.name);
         }
     });
+}
+
+// Look in the process table for an UNUSED proc.
+// If found, initialize state required to run in the kernel,
+// and return with p->lock held.
+// If there are no free procs, or a memory allocation fails, return 0.
+fn allocproc() -> Option<Arc<Process>> {
+    for p in PROCS.iter() {
+        let g = p.inner.lock();
+        if matches!(g.state, ProcState::UNUSED) {
+            g.pid = allocpid();
+            g.state = ProcState::USED;
+
+            // Allocate a trapframe page.
+            if let Some(frame) = frame_alloc() {
+                p.trapframe = Some(Arc::new(frame));
+            } else {
+                freeproc(p);
+                return None;
+            }
+
+            // An empty user page table.
+            //   p->pagetable = proc_pagetable(p);
+            //   if(p->pagetable == 0){
+            //     freeproc(p);
+            //     release(&p->lock);
+            //     return 0;
+            //   }
+
+            // Set up new context to start executing at forkret,
+            // which returns to user space.
+            //   memset(&p->context, 0, sizeof(p->context));
+            //   p->context.ra = (uint64)forkret;
+            //   p->context.sp = p->kstack + PGSIZE;
+            return Some(p.clone());
+        }
+    }
+    None
 }

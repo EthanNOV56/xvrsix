@@ -9,9 +9,13 @@ use crate::{
     syscall::shutdown,
     task::{
         cpu::curr_cpu,
-        proc::{PROCS, ProcState, curr_proc},
+        proc::{PROCS, ProcState, USER_INIT, curr_proc},
     },
 };
+
+pub fn userinit() {
+    let _ = *USER_INIT;
+}
 
 pub fn scheduler() -> ! {
     let mut c = curr_cpu().lock();
