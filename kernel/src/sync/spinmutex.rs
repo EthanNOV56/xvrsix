@@ -29,38 +29,30 @@ pub struct SpinMutexGuard<'a, T> {
 
 pub fn push_off() {
     let old = intr_get();
+
+    // disable interrupts to prevent an involuntary context
+    // switch while using curr_cpu().
     intr_off();
-    unsafe {
-        let cpu = curr_cpu().exclusive();
-        let old = intr_get();
-        if cpu.intr_depth.fetch_add(1, Ordering::AcqRel) == 0 {
-            cpu.intr_ena.store(old, Ordering::Release);
-        } else {
-            if old {
-                intr_on();
-            }
-        }
+    let cpu = unsafe { curr_cpu().exclusive() };
+
+    if 0 == cpu.intr_depth {
+        cpu.intr_ena = old;
     }
+
+    cpu.intr_depth += 1;
 }
 
 pub fn pop_off() {
-    let caller = core::panic::Location::caller();
     let cpu = unsafe { curr_cpu().exclusive() };
-
-    let prev_depth = cpu.intr_depth.fetch_sub(1, Ordering::Release);
-
-    match prev_depth {
-        0 => panic!(
-            "pop_off: unbalanced pop at {}:{}",
-            caller.file(),
-            caller.line()
-        ),
-        1 => {
-            if cpu.intr_ena.load(Ordering::Relaxed) {
-                intr_on();
-            }
-        }
-        _ => {}
+    if intr_get() {
+        panic!("pop_off - interruptible");
+    }
+    if cpu.intr_depth < 1 {
+        panic!("pop_off");
+    }
+    cpu.intr_depth -= 1;
+    if 0 == cpu.intr_depth && cpu.intr_ena {
+        intr_on();
     }
 }
 

@@ -26,8 +26,8 @@ fn cpus_init() -> [SpinMutex<Cpu>; NCPU] {
 pub struct Cpu {
     pub curr_proc: Option<Arc<Process>>, // The process running on this cpu, or null.
     pub context: Context,                // swtch() here to enter scheduler().
-    pub intr_depth: AtomicU32,           // Depth of push_off() nesting.
-    pub intr_ena: AtomicBool,            // Were interrupts enabled before push_off()?
+    pub intr_depth: u32,                 // Depth of push_off() nesting.
+    pub intr_ena: bool,                  // Were interrupts enabled before push_off()?
 }
 
 impl Cpu {
@@ -36,8 +36,8 @@ impl Cpu {
         Self {
             curr_proc: None,
             context: Context::new(),
-            intr_depth: AtomicU32::new(0),
-            intr_ena: AtomicBool::new(true),
+            intr_depth: 0,
+            intr_ena: true,
         }
     }
 }
