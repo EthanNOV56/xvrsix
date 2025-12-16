@@ -5,7 +5,10 @@ use kernel::{
     addr,
     config::NCPU,
     console, logger,
-    mm::{frame, heap},
+    mm::{
+        frame, heap,
+        memset::{kvminit, kvminithart},
+    },
     println,
     riscv::{
         device::w_tp,
@@ -14,10 +17,12 @@ use kernel::{
             r_time, w_mcounteren, w_medeleg, w_menvcfg, w_mepc, w_mideleg, w_mie, w_mstatus,
         },
         page::{w_pmpaddr0, w_pmpcfg0},
+        plic::{plicinit, plicinithart},
         r_mhartid,
         supervisor::{SIE_SEIE, SIE_SSIE, SIE_STIE, r_sie, w_satp, w_sie, w_stimecmp},
     },
-    task::{cpu::cpu_id, scheduler},
+    task::{cpu::cpu_id, proc, scheduler},
+    trap::trapinithart,
 };
 
 use core::{
@@ -30,8 +35,8 @@ const LOGO: &'static str = include_str!("logo.txt");
 
 unsafe fn zero_bss() {
     unsafe {
-        let start = addr!(__sbss);
-        let end = addr!(__ebss);
+        let start = addr!(sbss);
+        let end = addr!(ebss);
         core::ptr::write_bytes(start as *mut u8, 0, end - start);
     }
 }
@@ -147,23 +152,22 @@ fn main() -> ! {
     while CPU_CNT.load(Ordering::Relaxed) < cpu {
         spin();
     }
-    shutdown(0)
-    // scheduler()
+    scheduler()
 }
 
 fn boot_cpu_main() {
     logger::init();
     console::init();
     println!("Hello, xvrsix!");
-    heap::init();
-    // frame::init(); // physical page allocator
-    // kvminit(); // create kernel page table
-    // kvminithart(); // turn on paging
-    // procinit(); // process table
+    heap::init(); // global heap allocator
+    frame::init(); // physical page allocator
+    kvminit(); // create kernel page table
+    kvminithart(); // turn on paging
+    proc::init(); // process table
     // trapinit(); // trap vectors
-    // trapinithart(); // install kernel trap vector
-    // plicinit(); // set up interrupt controller
-    // plicinithart(); // ask PLIC for device interrupts
+    trapinithart(); // install kernel trap vector
+    plicinit(); // set up interrupt controller
+    plicinithart(); // ask PLIC for device interrupts
     // binit(); // buffer cache
     // iinit(); // inode cache
     // fileinit(); // file table
@@ -178,9 +182,9 @@ fn app_cpu_main(id: usize) {
     while !STARTED.load(Ordering::SeqCst) {
         spin();
     }
-    // kvminithart(); // turn on paging
-    // trapinithart(); // install kernel trap vector
-    // plicinithart(); // ask PLIC for device interrupts
+    kvminithart(); // turn on paging
+    trapinithart(); // install kernel trap vector
+    plicinithart(); // ask PLIC for device interrupts
     println!("Hello, hart{}!", id);
     CPU_CNT.fetch_add(1, Ordering::Relaxed);
 }

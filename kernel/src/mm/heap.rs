@@ -16,8 +16,8 @@ pub fn handle_alloc_error(layout: core::alloc::Layout) -> ! {
 }
 
 pub fn init() {
-    println!("addr of heap: {:p}", HEAP_SPACE.as_ptr());
-    println!("Initializing heap allocator...");
+    // println!("addr of heap: {:p}", HEAP_SPACE.as_ptr());
+    // println!("Initializing heap allocator...");
     unsafe {
         HEAP_ALLOCATOR
             .lock()

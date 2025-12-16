@@ -7,13 +7,13 @@ use log::*;
 pub use log::{debug, error, info, trace, warn};
 
 lazy_static! {
-    static ref LOGGER: SimpleLogger = SimpleLogger;
+    static ref LOGGER: Logger = Logger;
 }
 
 /// a simple logger
-struct SimpleLogger;
+struct Logger;
 
-impl Log for SimpleLogger {
+impl Log for Logger {
     fn enabled(&self, _metadata: &Metadata) -> bool {
         true
     }

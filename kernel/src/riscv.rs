@@ -9,4 +9,5 @@ reg_access!(csr, r, mhartid);
 pub mod device;
 pub mod machine;
 pub mod page;
+pub mod plic;
 pub mod supervisor;

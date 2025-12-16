@@ -2,8 +2,8 @@
     # and causes each CPU to jump there.
     # kernel.ld causes the following code to
     # be placed at BASE_ADDRESS.
-.section .text
-.globl _entry
+    .section .text.entry
+    .globl _entry
 _entry:
    	# set up a stack for Rust.
     # stack0 is declared in main.rs,
@@ -17,10 +17,3 @@ _entry:
     add sp, sp, a0
 	# jump to start() in main.rs
     call start
-
-    .section .bss.stack
-    .globl boot_stack_lower_bound
-boot_stack_lower_bound:
-    .space 4096 * 16
-    .globl boot_stack_top
-boot_stack_top:

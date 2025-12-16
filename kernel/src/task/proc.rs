@@ -1,11 +1,8 @@
-use core::array;
-
 use crate::{
     config::{NOFILE, NPROC},
     console::uart::println,
     fs::file::{File, Inode},
-    mm::memlo::KSTACK,
-    riscv::page::PagetableT,
+    mm::{memlo::KSTACK, page_table::PageTable},
     sync::{
         channel::Channel,
         spinmutex::{SpinMutex, SpinMutexGuard, pop_off, push_off},
@@ -14,19 +11,40 @@ use crate::{
 };
 
 use alloc::sync::Arc;
+use core::array;
+
 use anyhow::Result;
 use lazy_static::lazy_static;
 
 lazy_static! {
-    pub static ref PROCS: [Arc<Process>; NPROC] = init();
+    pub static ref PROCS: [Arc<Process>; NPROC] = proc_init();
     static ref NEXT_PID: SpinMutex<usize> = SpinMutex::new(1);
     static ref WAIT_LK: SpinMutex<()> = SpinMutex::new(());
+    // static ref USER_INIT: Arc<Process> =
 }
 
-fn init() -> [Arc<Process>; NPROC] {
+fn proc_init() -> [Arc<Process>; NPROC] {
     let _ = *NEXT_PID;
     let _ = *WAIT_LK;
     array::from_fn(|i| Arc::new(Process::new(i)))
+}
+
+pub fn init() {
+    let _ = &PROCS;
+}
+
+// Set up first user process.
+pub fn userinit() {
+    //   struct proc *p;
+
+    //   p = allocproc();
+    //   initproc = p;
+
+    //   p->cwd = namei("/");
+
+    //   p->state = RUNNABLE;
+
+    //   release(&p->lock);
 }
 
 pub enum ProcState {
@@ -43,7 +61,7 @@ pub struct Process {
     // these are private to the process, so p->lock need not be held.
     pub kstack: usize,                      // Virtual address of kernel stack
     pub sz: usize,                          // Size of process memory (bytes)
-    pub pagetable: Option<PagetableT>,      // User page table
+    pub pagetable: Option<PageTable>,       // User page table
     pub trapframe: Option<Arc<TrapFrame>>,  // data page for trampoline.S
     pub context: Context,                   // swtch() here to run process
     pub ofile: Option<[Arc<File>; NOFILE]>, //[*mut File; NOFILE], // Open files

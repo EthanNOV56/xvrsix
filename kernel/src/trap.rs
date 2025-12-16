@@ -1,4 +1,12 @@
-use core::arch::naked_asm;
+use crate::{addr, riscv::supervisor::w_stvec, sync::spinmutex::SpinMutex};
+
+use lazy_static::lazy_static;
+
+use core::{arch::naked_asm, sync::atomic::AtomicUsize};
+
+lazy_static! {
+    static ref TICKS: AtomicUsize = AtomicUsize::new(0);
+}
 
 #[unsafe(naked)]
 #[unsafe(no_mangle)]
@@ -81,4 +89,9 @@ pub unsafe extern "C" fn kernelvec() -> ! {
 
 fn kerneltrap() {
     unimplemented!()
+}
+
+// set up to take exceptions and traps while in the kernel.
+pub fn trapinithart() {
+    w_stvec(kernelvec as *const () as usize);
 }

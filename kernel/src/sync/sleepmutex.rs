@@ -1,11 +1,10 @@
-use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-
-use alloc::sync::Arc;
-
 use crate::{
     sync::{channel::Channel, spinmutex::SpinMutex},
     task::proc::{sleep, wake_all},
 };
+
+use alloc::sync::Arc;
+use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 // Long-term locks for processes
 pub struct SleepMutex<T> {

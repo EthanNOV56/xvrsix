@@ -1,12 +1,4 @@
 //! Physical page frame allocator
-
-use alloc::vec::Vec;
-use core::{
-    fmt::{self, Debug, Formatter},
-    ptr::addr_of,
-};
-use lazy_static::*;
-
 use crate::{
     addr,
     mm::{
@@ -15,6 +7,13 @@ use crate::{
     },
     sync::spinmutex::SpinMutex,
 };
+
+use alloc::vec::Vec;
+use core::{
+    fmt::{self, Debug, Formatter},
+    ptr::addr_of,
+};
+use lazy_static::*;
 
 /// tracker for physical page frame allocation and deallocation
 pub struct FrameTracker {
@@ -65,6 +64,7 @@ impl StackFrameAllocator {
         // trace!("last {} Physical Frames.", self.end - self.current);
     }
 }
+
 impl FrameAllocator for StackFrameAllocator {
     fn new() -> Self {
         Self {
@@ -73,6 +73,7 @@ impl FrameAllocator for StackFrameAllocator {
             recycled: Vec::new(),
         }
     }
+
     fn alloc(&mut self) -> Option<PhysPageNum> {
         if let Some(ppn) = self.recycled.pop() {
             Some(ppn.into())
@@ -83,6 +84,7 @@ impl FrameAllocator for StackFrameAllocator {
             Some((self.current - 1).into())
         }
     }
+
     fn dealloc(&mut self, ppn: PhysPageNum) {
         let ppn = ppn.0;
         // validity check
@@ -120,22 +122,4 @@ pub fn frame_dealloc(ppn: PhysPageNum) {
     unsafe {
         FRAME_ALLOCATOR.exclusive().dealloc(ppn);
     }
-}
-
-#[allow(unused)]
-pub fn frame_allocator_test() {
-    let mut v: Vec<FrameTracker> = Vec::new();
-    for i in 0..5 {
-        let frame = frame_alloc().unwrap();
-        println!("{:?}", frame);
-        v.push(frame);
-    }
-    v.clear();
-    for i in 0..5 {
-        let frame = frame_alloc().unwrap();
-        println!("{:?}", frame);
-        v.push(frame);
-    }
-    drop(v);
-    println!("frame_allocator_test passed!");
 }

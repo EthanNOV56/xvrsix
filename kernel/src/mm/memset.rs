@@ -1,26 +1,49 @@
-// extern "C" {
-//     fn stext();
-//     fn etext();
-//     fn srodata();
-//     fn erodata();
-//     fn sdata();
-//     fn edata();
-//     fn sbss_with_stack();
-//     fn ebss();
-//     fn ekernel();
-//     fn strampoline();
-// }
 #![allow(unsafe_op_in_unsafe_fn)]
 
-use alloc::sync::Arc;
+use crate::{
+    addr,
+    mm::{
+        addr::{PhysAddr, PhysPageNum, StepByOne, VPNRange, VirtAddr, VirtPageNum},
+        frame::{FrameTracker, frame_alloc},
+        memlo::{PHYSTOP, TRAMPOLINE},
+        page_table::{PTEFlags, PageTable, PageTableEntry},
+    },
+    riscv::{device::sfence_vma, page::PGSIZE, supervisor::w_satp},
+    sync::spinmutex::SpinMutex,
+};
+
+use bitflags::bitflags;
 use lazy_static::lazy_static;
 
-use crate::sync::spinmutex::SpinMutex;
+use alloc::{collections::btree_map::BTreeMap, sync::Arc, vec::Vec};
+use core::arch::asm;
+use log::info;
 
 lazy_static! {
     /// The kernel's initial memory mapping(kernel address space)
     pub static ref KERNEL_SPACE: Arc<SpinMutex<MemorySet>> =
         Arc::new(SpinMutex::new(MemorySet::new_kernel()));
+}
+
+#[derive(Copy, Clone, PartialEq, Debug)]
+pub enum MapType {
+    Identical,
+    Framed,
+}
+
+bitflags! {
+    /// map permission corresponding to that in pte: `R W X U`
+    #[derive(Clone, Copy)]
+    pub struct MapPermission: u8 {
+        ///Readable
+        const R = 1 << 1;
+        ///Writable
+        const W = 1 << 2;
+        ///Excutable
+        const X = 1 << 3;
+        ///Accessible in U mode
+        const U = 1 << 4;
+    }
 }
 
 /// the kernel token
@@ -68,9 +91,7 @@ impl MemorySet {
         {
             area.unmap(&mut self.page_table);
             self.areas.remove(idx);
-            unsafe {
-                asm!("sfence.vma");
-            }
+            sfence_vma();
         }
     }
     /// Add a new MapArea into this MemorySet.
@@ -87,28 +108,26 @@ impl MemorySet {
     fn map_trampoline(&mut self) {
         self.page_table.map(
             VirtAddr::from(TRAMPOLINE).into(),
-            PhysAddr::from(strampoline as usize).into(),
+            PhysAddr::from(addr!(_trampoline)).into(),
             PTEFlags::R | PTEFlags::X,
         );
     }
+
     /// Without kernel stacks.
     pub fn new_kernel() -> Self {
         let mut memory_set = Self::new_bare();
         // map trampoline
         memory_set.map_trampoline();
         // map kernel sections
-        info!(".text [{:#x}, {:#x})", stext as usize, etext as usize);
-        info!(".rodata [{:#x}, {:#x})", srodata as usize, erodata as usize);
-        info!(".data [{:#x}, {:#x})", sdata as usize, edata as usize);
-        info!(
-            ".bss [{:#x}, {:#x})",
-            sbss_with_stack as usize, ebss as usize
-        );
+        info!(".text [{:#x}, {:#x})", addr!(stext), addr!(etext));
+        info!(".rodata [{:#x}, {:#x})", addr!(srodata), addr!(erodata));
+        info!(".data [{:#x}, {:#x})", addr!(sdata), addr!(edata));
+        info!(".bss [{:#x}, {:#x})", addr!(sbss), addr!(ebss));
         info!("mapping .text section");
         memory_set.push(
             MapArea::new(
-                (stext as usize).into(),
-                (etext as usize).into(),
+                addr!(stext).into(),
+                addr!(etext).into(),
                 MapType::Identical,
                 MapPermission::R | MapPermission::X,
             ),
@@ -117,8 +136,8 @@ impl MemorySet {
         info!("mapping .rodata section");
         memory_set.push(
             MapArea::new(
-                (srodata as usize).into(),
-                (erodata as usize).into(),
+                addr!(srodata).into(),
+                addr!(erodata).into(),
                 MapType::Identical,
                 MapPermission::R,
             ),
@@ -127,8 +146,8 @@ impl MemorySet {
         info!("mapping .data section");
         memory_set.push(
             MapArea::new(
-                (sdata as usize).into(),
-                (edata as usize).into(),
+                addr!(sdata).into(),
+                addr!(edata).into(),
                 MapType::Identical,
                 MapPermission::R | MapPermission::W,
             ),
@@ -137,8 +156,8 @@ impl MemorySet {
         info!("mapping .bss section");
         memory_set.push(
             MapArea::new(
-                (sbss_with_stack as usize).into(),
-                (ebss as usize).into(),
+                addr!(sbss_with_stack).into(),
+                addr!(ebss).into(),
                 MapType::Identical,
                 MapPermission::R | MapPermission::W,
             ),
@@ -147,101 +166,100 @@ impl MemorySet {
         info!("mapping physical memory");
         memory_set.push(
             MapArea::new(
-                (ekernel as usize).into(),
-                MEMORY_END.into(),
+                addr!(ekernel).into(),
+                PHYSTOP.into(),
                 MapType::Identical,
                 MapPermission::R | MapPermission::W,
             ),
             None,
         );
-        info!("mapping memory-mapped registers");
-        for pair in MMIO {
-            memory_set.push(
-                MapArea::new(
-                    (*pair).0.into(),
-                    ((*pair).0 + (*pair).1).into(),
-                    MapType::Identical,
-                    MapPermission::R | MapPermission::W,
-                ),
-                None,
-            );
-        }
+        // info!("mapping memory-mapped registers");
+        // for pair in MMIO {
+        //     memory_set.push(
+        //         MapArea::new(
+        //             (*pair).0.into(),
+        //             ((*pair).0 + (*pair).1).into(),
+        //             MapType::Identical,
+        //             MapPermission::R | MapPermission::W,
+        //         ),
+        //         None,
+        //     );
+        // }
         memory_set
     }
-    /// Include sections in elf and trampoline and TrapContext and user stack,
-    /// also returns user_sp_base and entry point.
-    pub fn from_elf(elf_data: &[u8]) -> (Self, usize, usize) {
-        let mut memory_set = Self::new_bare();
-        // map trampoline
-        memory_set.map_trampoline();
-        // map program headers of elf, with U flag
-        let elf = xmas_elf::ElfFile::new(elf_data).unwrap();
-        let elf_header = elf.header;
-        let magic = elf_header.pt1.magic;
-        assert_eq!(magic, [0x7f, 0x45, 0x4c, 0x46], "invalid elf!");
-        let ph_count = elf_header.pt2.ph_count();
-        let mut max_end_vpn = VirtPageNum(0);
-        for i in 0..ph_count {
-            let ph = elf.program_header(i).unwrap();
-            if ph.get_type().unwrap() == xmas_elf::program::Type::Load {
-                let start_va: VirtAddr = (ph.virtual_addr() as usize).into();
-                let end_va: VirtAddr = ((ph.virtual_addr() + ph.mem_size()) as usize).into();
-                let mut map_perm = MapPermission::U;
-                let ph_flags = ph.flags();
-                if ph_flags.is_read() {
-                    map_perm |= MapPermission::R;
-                }
-                if ph_flags.is_write() {
-                    map_perm |= MapPermission::W;
-                }
-                if ph_flags.is_execute() {
-                    map_perm |= MapPermission::X;
-                }
-                let map_area = MapArea::new(start_va, end_va, MapType::Framed, map_perm);
-                max_end_vpn = map_area.vpn_range.get_end();
-                memory_set.push(
-                    map_area,
-                    Some(&elf.input[ph.offset() as usize..(ph.offset() + ph.file_size()) as usize]),
-                );
-            }
-        }
-        // map user stack with U flags
-        let max_end_va: VirtAddr = max_end_vpn.into();
-        let mut user_stack_base: usize = max_end_va.into();
-        user_stack_base += PAGE_SIZE;
-        (
-            memory_set,
-            user_stack_base,
-            elf.header.pt2.entry_point() as usize,
-        )
-    }
-    /// Create a new address space by copy code&data from a exited process's address space.
-    pub fn from_existed_user(user_space: &Self) -> Self {
-        let mut memory_set = Self::new_bare();
-        // map trampoline
-        memory_set.map_trampoline();
-        // copy data sections/trap_context/user_stack
-        for area in user_space.areas.iter() {
-            let new_area = MapArea::from_another(area);
-            memory_set.push(new_area, None);
-            // copy data from another space
-            for vpn in area.vpn_range {
-                let src_ppn = user_space.translate(vpn).unwrap().ppn();
-                let dst_ppn = memory_set.translate(vpn).unwrap().ppn();
-                dst_ppn
-                    .get_bytes_array()
-                    .copy_from_slice(src_ppn.get_bytes_array());
-            }
-        }
-        memory_set
-    }
+    // /// Include sections in elf and trampoline and TrapContext and user stack,
+    // /// also returns user_sp_base and entry point.
+    // pub fn from_elf(elf_data: &[u8]) -> (Self, usize, usize) {
+    //     let mut memory_set = Self::new_bare();
+    //     // map trampoline
+    //     memory_set.map_trampoline();
+    //     // map program headers of elf, with U flag
+    //     let elf = xmas_elf::ElfFile::new(elf_data).unwrap();
+    //     let elf_header = elf.header;
+    //     let magic = elf_header.pt1.magic;
+    //     assert_eq!(magic, [0x7f, 0x45, 0x4c, 0x46], "invalid elf!");
+    //     let ph_count = elf_header.pt2.ph_count();
+    //     let mut max_end_vpn = VirtPageNum(0);
+    //     for i in 0..ph_count {
+    //         let ph = elf.program_header(i).unwrap();
+    //         if ph.get_type().unwrap() == xmas_elf::program::Type::Load {
+    //             let start_va: VirtAddr = (ph.virtual_addr() as usize).into();
+    //             let end_va: VirtAddr = ((ph.virtual_addr() + ph.mem_size()) as usize).into();
+    //             let mut map_perm = MapPermission::U;
+    //             let ph_flags = ph.flags();
+    //             if ph_flags.is_read() {
+    //                 map_perm |= MapPermission::R;
+    //             }
+    //             if ph_flags.is_write() {
+    //                 map_perm |= MapPermission::W;
+    //             }
+    //             if ph_flags.is_execute() {
+    //                 map_perm |= MapPermission::X;
+    //             }
+    //             let map_area = MapArea::new(start_va, end_va, MapType::Framed, map_perm);
+    //             max_end_vpn = map_area.vpn_range.get_end();
+    //             memory_set.push(
+    //                 map_area,
+    //                 Some(&elf.input[ph.offset() as usize..(ph.offset() + ph.file_size()) as usize]),
+    //             );
+    //         }
+    //     }
+    //     // map user stack with U flags
+    //     let max_end_va: VirtAddr = max_end_vpn.into();
+    //     let mut user_stack_base: usize = max_end_va.into();
+    //     user_stack_base += PAGE_SIZE;
+    //     (
+    //         memory_set,
+    //         user_stack_base,
+    //         elf.header.pt2.entry_point() as usize,
+    //     )
+    // }
+    // /// Create a new address space by copy code&data from a exited process's address space.
+    // pub fn from_existed_user(user_space: &Self) -> Self {
+    //     let mut memory_set = Self::new_bare();
+    //     // map trampoline
+    //     memory_set.map_trampoline();
+    //     // copy data sections/trap_context/user_stack
+    //     for area in user_space.areas.iter() {
+    //         let new_area = MapArea::from_another(area);
+    //         memory_set.push(new_area, None);
+    //         // copy data from another space
+    //         for vpn in area.vpn_range {
+    //             let src_ppn = user_space.translate(vpn).unwrap().ppn();
+    //             let dst_ppn = memory_set.translate(vpn).unwrap().ppn();
+    //             dst_ppn
+    //                 .get_bytes_array()
+    //                 .copy_from_slice(src_ppn.get_bytes_array());
+    //         }
+    //     }
+    //     memory_set
+    // }
     /// Change page table by writing satp CSR Register.
     pub fn activate(&self) {
+        sfence_vma();
         let satp = self.page_table.token();
-        unsafe {
-            satp::write(satp);
-            asm!("sfence.vma");
-        }
+        w_satp(satp);
+        sfence_vma();
     }
     /// Translate a virtual page number to a page table entry
     pub fn translate(&self, vpn: VirtPageNum) -> Option<PageTableEntry> {
@@ -327,7 +345,7 @@ impl MapArea {
                 self.data_frames.insert(vpn, frame);
             }
         }
-        let pte_flags = PTEFlags::from_bits(self.map_perm.bits).unwrap();
+        let pte_flags = PTEFlags::from_bits(self.map_perm.bits()).unwrap();
         page_table.map(vpn, ppn, pte_flags);
     }
     pub fn unmap_one(&mut self, page_table: &mut PageTable, vpn: VirtPageNum) {
@@ -368,18 +386,28 @@ impl MapArea {
         let mut current_vpn = self.vpn_range.get_start();
         let len = data.len();
         loop {
-            let src = &data[start..len.min(start + PAGE_SIZE)];
+            let src = &data[start..len.min(start + PGSIZE)];
             let dst = &mut page_table
                 .translate(current_vpn)
                 .unwrap()
                 .ppn()
                 .get_bytes_array()[..src.len()];
             dst.copy_from_slice(src);
-            start += PAGE_SIZE;
+            start += PGSIZE;
             if start >= len {
                 break;
             }
             current_vpn.step();
         }
+    }
+}
+
+pub fn kvminit() {
+    let _ = &KERNEL_SPACE;
+}
+
+pub fn kvminithart() {
+    unsafe {
+        KERNEL_SPACE.exclusive().activate();
     }
 }

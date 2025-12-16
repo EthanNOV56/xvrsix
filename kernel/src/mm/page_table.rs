@@ -1,9 +1,12 @@
 use alloc::{string::String, vec::Vec};
 use bitflags::bitflags;
 
-use crate::mm::{
-    addr::{PhysAddr, PhysPageNum, StepByOne, VirtAddr, VirtPageNum},
-    frame::{FrameTracker, frame_alloc},
+use crate::{
+    mm::{
+        addr::{PhysAddr, PhysPageNum, StepByOne, VirtAddr, VirtPageNum},
+        frame::{FrameTracker, frame_alloc},
+    },
+    riscv::page::SATP_SV39,
 };
 
 bitflags! {
@@ -94,6 +97,7 @@ impl PageTable {
             frames: Vec::new(),
         }
     }
+
     fn find_pte_create(&mut self, vpn: VirtPageNum) -> Option<&mut PageTableEntry> {
         let idxs = vpn.indexes();
         let mut ppn = self.root_ppn;
@@ -113,6 +117,7 @@ impl PageTable {
         }
         result
     }
+
     fn find_pte(&self, vpn: VirtPageNum) -> Option<&mut PageTableEntry> {
         let idxs = vpn.indexes();
         let mut ppn = self.root_ppn;
@@ -159,7 +164,7 @@ impl PageTable {
     }
     /// get the token from the page table
     pub fn token(&self) -> usize {
-        8usize << 60 | self.root_ppn.0
+        SATP_SV39 | self.root_ppn.0
     }
 }
 

@@ -4,54 +4,55 @@ BASE_ADDRESS = 0x80000000;
 
 SECTIONS
 {
-  /*
-   * ensure that entry.S / _entry is at BASE_ADDRESS,
-   * where qemu's -kernel jumps.
-   */
-  . = BASE_ADDRESS;
+    /*
+    * ensure that entry.S / _entry is at BASE_ADDRESS,
+    * where qemu's -kernel jumps.
+    */
+    . = BASE_ADDRESS;
+    skernel = .;
 
-  stext = .;
-  .text : {
-    KEEP(*(.text._entry))
-    *(.text .text.*)
-    . = ALIGN(0x1000);
-    _trampoline = .;
-    KEEP(*(.trampoline))
-    . = ALIGN(0x1000);
-    ASSERT(. - _trampoline == 0x1000, "error: trampoline larger than one page");
-    PROVIDE(etext = .);
-  }
+    stext = .;
+    .text : {
+        *(.text.entry)
+        . = ALIGN(4K);
+        strampoline = .;
+        *(.text.trampoline);
+        . = ALIGN(4K);
+        ASSERT(. - strampoline == 0x1000, "error: trampoline larger than one page");
+        *(.text, .text.*)
+    }
 
-  etext = .;
-  srodata = .;
-  .rodata : {
-    . = ALIGN(16);
-    *(.srodata .srodata.*) /* do not need to distinguish this from .rodata */
-    . = ALIGN(16);
-    *(.rodata .rodata.*)
-  }
+    . = ALIGN(4K);
+    etext = .;
+    srodata = .;
+    .rodata : {
+        *(.rodata .rodata.*)
+        *(.srodata .srodata.*)
+    }
 
-  erodata = .;
-  sdata = .;
-  .data : {
-    . = ALIGN(16);
-    *(.sdata .sdata.*) /* do not need to distinguish this from .data */
-    . = ALIGN(16);
-    *(.data .data.*)
-  }
+    . = ALIGN(4K);
+    erodata = .;
+    sdata = .;
+    .data : {
+        *(.data .data.*)
+        *(.sdata .sdata.*)
+    }
 
-  edata = .;
-  .bss : {
-    __sbss = .;
-    . = ALIGN(16);
-    *(.stack0)
-    . = ALIGN(16);
-    *(.sbss .sbss.*) /* do not need to distinguish this from .bss */
-    . = ALIGN(16);
-    *(.bss .bss.*)
-    . = ALIGN(16);
-    __ebss = .;
-  }
+    . = ALIGN(4K);
+    edata = .;
+    sbss_with_stack = .;
+    .bss : {
+        *(.stack0)
+        sbss = .;
+        *(.bss .bss.*)
+        *(.sbss .sbss.*)
+    }
 
-  PROVIDE(end = .);
+    . = ALIGN(4K);
+    ebss = .;
+    ekernel = .;
+
+    /DISCARD/ : {
+        *(.eh_frame)
+    }
 }
