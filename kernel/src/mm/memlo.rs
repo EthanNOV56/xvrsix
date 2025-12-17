@@ -17,7 +17,10 @@
 // end -- start of kernel page allocation area
 // PHYSTOP -- end RAM used by the kernel
 
-use crate::riscv::page::{MAXVA, PGSIZE};
+use crate::{
+    config::KERNEL_STACK_SIZE,
+    riscv::page::{MAXVA, PAGE_SIZE},
+};
 
 // qemu puts UART registers here in physical memory.
 pub const UART0: usize = 0x10000000;
@@ -73,13 +76,13 @@ pub const PHYSTOP: usize = KERNBASE + 128 * 1024 * 1024;
 
 // map the trampoline page to the highest address,
 // in both user and kernel space.
-pub const TRAMPOLINE: usize = MAXVA - PGSIZE;
+pub const TRAMPOLINE: usize = MAXVA - PAGE_SIZE;
 
 // map kernel stacks beneath the trampoline,
 // each surrounded by invalid guard pages.
 #[allow(non_snake_case)]
 pub fn KSTACK(p: usize) -> usize {
-    TRAMPOLINE - ((p) + 1) * 2 * PGSIZE
+    TRAMPOLINE - (p + 1) * KERNEL_STACK_SIZE
 }
 
 // User memory layout.
@@ -92,4 +95,4 @@ pub fn KSTACK(p: usize) -> usize {
 //   TRAPFRAME (p->trapframe, used by the trampoline)
 //   TRAMPOLINE (the same page as in the kernel)
 #[unsafe(no_mangle)]
-pub static TRAPFRAME: usize = TRAMPOLINE - PGSIZE;
+pub static TRAPFRAME: usize = TRAMPOLINE - PAGE_SIZE;

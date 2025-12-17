@@ -1,3 +1,5 @@
+use crate::riscv::page::PAGE_SIZE;
+
 pub const NPROC: usize = 64; // maximum number of processes
 pub const NCPU: usize = 8; // maximum number of CPUs
 pub const NOFILE: usize = 16; // open files per process
@@ -12,3 +14,5 @@ pub const NBUF: usize = MAXOPBLOCKS * 3; // size of disk block cache
 pub const FSSIZE: usize = 1000; // size of file system in blocks
 pub const MAXPATH: usize = 128; // maximum file path name
 pub const KERNEL_HEAP_SIZE: usize = 0x200_0000;
+pub const KERNEL_STACK_SIZE: usize = PAGE_SIZE * 2;
+pub const USER_STACK_SIZE: usize = PAGE_SIZE * 2;

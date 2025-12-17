@@ -1,6 +1,6 @@
 use crate::{
     sync::{channel::Channel, spinmutex::SpinMutex},
-    task::proc::{sleep, wake_all},
+    task::pcb::{sleep, wake_all},
 };
 
 use alloc::sync::Arc;

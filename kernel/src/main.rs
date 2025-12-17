@@ -21,7 +21,7 @@ use kernel::{
         r_mhartid,
         supervisor::{SIE_SEIE, SIE_SSIE, SIE_STIE, r_sie, w_satp, w_sie, w_stimecmp},
     },
-    task::{cpu::cpu_id, proc, scheduler},
+    task::{cpu::cpu_id, pcb, scheduler},
     trap::trapinithart,
 };
 
@@ -163,7 +163,7 @@ fn boot_cpu_main() {
     frame::init(); // physical page allocator
     kvminit(); // create kernel page table
     kvminithart(); // turn on paging
-    proc::init(); // process table
+    pcb::init(); // process table
     // trapinit(); // trap vectors
     trapinithart(); // install kernel trap vector
     plicinit(); // set up interrupt controller

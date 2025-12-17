@@ -2,15 +2,25 @@ use crate::{
     config::{NOFILE, NPROC},
     console::uart::println,
     fs::file::{File, Inode},
-    mm::{frame::frame_alloc, memlo::KSTACK, page_table::PageTable},
+    mm::{frame::frame_alloc, memlo::KSTACK, memset::MemorySet, page_table::PageTable},
     sync::{
         channel::Channel,
         spinmutex::{SpinMutex, SpinMutexGuard, pop_off, push_off},
     },
-    task::{context::Context, cpu::curr_cpu, swtch::swtch, trap::TrapFrame},
+    task::{
+        context::Context,
+        cpu::curr_cpu,
+        id::{Pid, RecycledAllocator},
+        swtch::swtch,
+        tcb::TCB,
+        trap::TrapFrame,
+    },
 };
 
-use alloc::sync::Arc;
+use alloc::{
+    sync::{Arc, Weak},
+    vec::Vec,
+};
 use core::array;
 
 use anyhow::Result;
@@ -51,7 +61,40 @@ pub enum ProcState {
     ZOMBIE,
 }
 
-#[repr(C)]
+pub struct PCB {
+    pub pid: Pid,
+    inner: SpinMutex<PCBInner>,
+}
+
+/// Inner of Process Control Block
+struct PCBInner {
+    pub state: ProcState,
+    /// is zombie?
+    pub is_zombie: bool,
+    /// memory set(address space)
+    pub memory_set: MemorySet,
+    /// parent process
+    pub parent: Option<Weak<PCB>>,
+    /// children process
+    pub children: Vec<Arc<PCB>>,
+    /// exit code
+    pub exit_code: i32,
+    /// file descriptor table
+    pub fd_table: Vec<FileDes>,
+    /// signal flags
+    pub signals: SignalFlags,
+    /// tasks(also known as threads)
+    pub tasks: Vec<Option<Arc<TCB>>>,
+    /// task resource allocator
+    pub task_res_allocator: RecycledAllocator,
+    /// mutex list
+    pub mutex_list: Vec<Option<Arc<dyn Mutex>>>,
+    /// semaphore list
+    pub semaphore_list: Vec<Option<Arc<Semaphore>>>,
+    /// condvar list
+    pub condvar_list: Vec<Option<Arc<Condvar>>>,
+}
+
 pub struct Process {
     pub inner: SpinMutex<ProcInner>,
     // these are private to the process, so p->lock need not be held.
@@ -80,7 +123,6 @@ impl Process {
 }
 
 // TODO: fix those ugly *mut
-#[repr(C)]
 pub struct ProcInner {
     pub state: ProcState,             // Process state
     pub parent: Option<Arc<Process>>, // Parent process

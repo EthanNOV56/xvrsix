@@ -1,4 +1,4 @@
-mod addr;
+pub mod addr;
 pub mod frame;
 pub mod heap;
 pub mod memlo;

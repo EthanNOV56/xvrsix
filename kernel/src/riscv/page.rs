@@ -1,5 +1,3 @@
-use alloc::sync::Arc;
-
 // use riscv's sv39 page table scheme.
 pub const SATP_SV39: usize = 8 << 60;
 
@@ -7,15 +5,15 @@ pub const fn MAKE_SATP(pagetable: usize) -> usize {
     SATP_SV39 | (pagetable >> 12)
 }
 
-pub const PGSIZE: usize = 4096; // bytes per page
+pub const PAGE_SIZE: usize = 4096; // bytes per page
 pub const PGSHIFT: usize = 12; // bits of offset within a page
 
 pub const fn PGROUNDUP(sz: usize) -> usize {
-    (sz + PGSIZE - 1) & !(PGSIZE - 1)
+    (sz + PAGE_SIZE - 1) & !(PAGE_SIZE - 1)
 }
 
 pub const fn PGROUNDDOWN(a: usize) -> usize {
-    a & !(PGSIZE - 1)
+    a & !(PAGE_SIZE - 1)
 }
 
 pub const PTE_V: usize = 1 << 0; // valid

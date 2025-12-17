@@ -1,7 +1,9 @@
 pub mod context;
 pub mod cpu;
-pub mod proc;
+pub mod id;
+pub mod pcb;
 mod swtch;
+pub mod tcb;
 pub mod trap;
 
 use crate::{
@@ -9,7 +11,7 @@ use crate::{
     syscall::shutdown,
     task::{
         cpu::curr_cpu,
-        proc::{PROCS, ProcState, USER_INIT, curr_proc},
+        pcb::{PROCS, ProcState, USER_INIT, curr_proc},
     },
 };
 

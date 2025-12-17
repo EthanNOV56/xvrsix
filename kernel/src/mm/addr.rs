@@ -2,7 +2,7 @@ use core::fmt::{self, Debug, Formatter};
 
 use crate::{
     mm::page_table::PageTableEntry,
-    riscv::page::{PGSHIFT, PGSIZE},
+    riscv::page::{PGSHIFT, PAGE_SIZE},
 };
 
 const PA_WIDTH_SV39: usize = 56;
@@ -115,17 +115,17 @@ impl From<VirtPageNum> for usize {
 impl VirtAddr {
     /// Get the (floor) virtual page number
     pub fn floor(&self) -> VirtPageNum {
-        VirtPageNum(self.0 / PGSIZE)
+        VirtPageNum(self.0 / PAGE_SIZE)
     }
 
     /// Get the (ceil) virtual page number
     pub fn ceil(&self) -> VirtPageNum {
-        VirtPageNum((self.0 - 1 + PGSIZE) / PGSIZE)
+        VirtPageNum((self.0 - 1 + PAGE_SIZE) / PAGE_SIZE)
     }
 
     /// Get the page offset of virtual address
     pub fn page_offset(&self) -> usize {
-        self.0 & (PGSIZE - 1)
+        self.0 & (PAGE_SIZE - 1)
     }
 
     /// Check if the virtual address is aligned by page size
@@ -147,15 +147,15 @@ impl From<VirtPageNum> for VirtAddr {
 impl PhysAddr {
     /// Get the (floor) physical page number
     pub fn floor(&self) -> PhysPageNum {
-        PhysPageNum(self.0 / PGSIZE)
+        PhysPageNum(self.0 / PAGE_SIZE)
     }
     /// Get the (ceil) physical page number
     pub fn ceil(&self) -> PhysPageNum {
-        PhysPageNum((self.0 - 1 + PGSIZE) / PGSIZE)
+        PhysPageNum((self.0 - 1 + PAGE_SIZE) / PAGE_SIZE)
     }
     /// Get the page offset of physical address
     pub fn page_offset(&self) -> usize {
-        self.0 & (PGSIZE - 1)
+        self.0 & (PAGE_SIZE - 1)
     }
     /// Check if the physical address is aligned by page size
     pub fn aligned(&self) -> bool {

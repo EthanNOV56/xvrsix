@@ -8,7 +8,7 @@ use crate::{
         memlo::{PHYSTOP, TRAMPOLINE},
         page_table::{PTEFlags, PageTable, PageTableEntry},
     },
-    riscv::{device::sfence_vma, page::PGSIZE, supervisor::w_satp},
+    riscv::{device::sfence_vma, page::PAGE_SIZE, supervisor::w_satp},
     sync::spinmutex::SpinMutex,
 };
 
@@ -386,14 +386,14 @@ impl MapArea {
         let mut current_vpn = self.vpn_range.get_start();
         let len = data.len();
         loop {
-            let src = &data[start..len.min(start + PGSIZE)];
+            let src = &data[start..len.min(start + PAGE_SIZE)];
             let dst = &mut page_table
                 .translate(current_vpn)
                 .unwrap()
                 .ppn()
                 .get_bytes_array()[..src.len()];
             dst.copy_from_slice(src);
-            start += PGSIZE;
+            start += PAGE_SIZE;
             if start >= len {
                 break;
             }

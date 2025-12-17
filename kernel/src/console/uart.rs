@@ -5,7 +5,7 @@ use crate::{
     console::{consoleintr, println::PANICKED},
     mm::memlo::UART0,
     sync::spinmutex::{SpinMutex, pop_off, push_off},
-    task::proc::{sleep, wake_all},
+    task::pcb::{sleep, wake_all},
 };
 
 use alloc::sync::Arc;

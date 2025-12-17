@@ -12,7 +12,7 @@ use crate::{
     console::uart::uartputc_sync,
     dbg::debugln,
     sync::spinmutex::SpinMutex,
-    task::proc::{procdump, wake_all},
+    task::pcb::{procdump, wake_all},
 };
 
 use lazy_static::lazy_static;
