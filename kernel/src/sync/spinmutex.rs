@@ -1,5 +1,3 @@
-//TODO: fix unsafe and panic here.
-
 use core::{
     cell::UnsafeCell,
     marker::PhantomData,
@@ -14,17 +12,17 @@ use crate::{
     task::cpu::curr_cpu,
 };
 
-pub struct SpinMutex<T> {
+struct SpinMutexInner<T, const G: bool> {
     pub locked: AtomicBool,
     inner: UnsafeCell<T>,
     _marker: PhantomData<*mut ()>,
 }
 
-unsafe impl<T: Send> Send for SpinMutex<T> {}
-unsafe impl<T: Send> Sync for SpinMutex<T> {}
+unsafe impl<T: Send, const G: bool> Send for SpinMutexInner<T, G> {}
+unsafe impl<T: Send, const G: bool> Sync for SpinMutexInner<T, G> {}
 
-pub struct SpinMutexGuard<'a, T> {
-    mutex: &'a SpinMutex<T>,
+pub struct SpinMutexGuard<'a, T, const G: bool> {
+    mutex: &'a SpinMutexInner<T, G>,
 }
 
 pub fn push_off() {
@@ -56,19 +54,69 @@ pub fn pop_off() {
     }
 }
 
-impl<T> SpinMutex<T> {
+impl<T, const G: bool> SpinMutexInner<T, G> {
     pub fn new(inner: T) -> Self {
         // debugln("mutex new");
-        SpinMutex {
+        SpinMutexInner {
             locked: AtomicBool::new(false),
             inner: UnsafeCell::new(inner),
             _marker: PhantomData,
         }
     }
+}
 
+impl<T, const G: bool> Deref for SpinMutexGuard<'_, T, G> {
+    type Target = T;
+
+    fn deref(&self) -> &T {
+        unsafe { &*self.mutex.inner.get() }
+    }
+}
+
+impl<T, const G: bool> DerefMut for SpinMutexGuard<'_, T, G> {
+    fn deref_mut(&mut self) -> &mut T {
+        unsafe { &mut *self.mutex.inner.get() }
+    }
+}
+
+trait Mutex<T, const G: bool> {
+    fn lock(&self) -> SpinMutexGuard<'_, T, G>;
+    // fn unlock(&self) {}
+    unsafe fn exclusive(&self) -> &mut T {
+        unsafe { &mut *self.inner.get() }
+    }
+}
+
+impl<T, const G: bool> Mutex<T, G> for SpinMutexInner<T, true> {
     // Acquire the lock.
     // Loops (spins) until the lock is acquired.
-    pub fn lock(&self) -> SpinMutexGuard<'_, T> {
+    fn lock(&self) -> SpinMutexGuard<'_, T, G> {
+        // Life is short, I use Rust
+        while self
+            .locked
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::Relaxed)
+            .is_err()
+        {
+            core::hint::spin_loop();
+        }
+        SpinMutexGuard { mutex: self }
+    }
+
+    unsafe fn exclusive(&self) -> &mut T {
+        panic!("not a chance");
+    }
+}
+
+impl<T> Drop for SpinMutexGuard<'_, T, true> {
+    fn drop(&mut self) {
+        self.mutex.locked.store(false, Ordering::SeqCst);
+    }
+}
+
+impl<T, const G: bool> Mutex<T, G> for SpinMutexInner<T, false> {
+    // Acquire the lock.
+    // Loops (spins) until the lock is acquired.
+    fn lock(&self) -> SpinMutexGuard<'_, T, G> {
         push_off(); // disable interrupts to avoid deadlock.
         // Life is short, I use Rust
         while self
@@ -80,29 +128,14 @@ impl<T> SpinMutex<T> {
         }
         SpinMutexGuard { mutex: self }
     }
-
-    pub unsafe fn exclusive(&self) -> &mut T {
-        unsafe { &mut *self.inner.get() }
-    }
 }
 
-impl<T> Drop for SpinMutexGuard<'_, T> {
+impl<T> Drop for SpinMutexGuard<'_, T, false> {
     fn drop(&mut self) {
         self.mutex.locked.store(false, Ordering::Release);
         pop_off();
     }
 }
 
-impl<T> Deref for SpinMutexGuard<'_, T> {
-    type Target = T;
-
-    fn deref(&self) -> &T {
-        unsafe { &*self.mutex.inner.get() }
-    }
-}
-
-impl<T> DerefMut for SpinMutexGuard<'_, T> {
-    fn deref_mut(&mut self) -> &mut T {
-        unsafe { &mut *self.mutex.inner.get() }
-    }
-}
+pub type SpinMutex<T> = SpinMutexInner<T, false>;
+pub type GlobalMutex<T> = SpinMutexInner<T, true>;

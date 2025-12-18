@@ -6,7 +6,7 @@ use crate::{
         addr::{PhysAddr, PhysPageNum, StepByOne, VPNRange, VirtAddr, VirtPageNum},
         frame::{FrameTracker, frame_alloc},
         memlo::{PHYSTOP, TRAMPOLINE},
-        page_table::{PTEFlags, PageTable, PageTableEntry},
+        page_table::{PTEFlags, PageTable, Pte},
     },
     riscv::{device::sfence_vma, page::PAGE_SIZE, supervisor::w_satp},
     sync::spinmutex::SpinMutex,
@@ -262,7 +262,7 @@ impl MemorySet {
         sfence_vma();
     }
     /// Translate a virtual page number to a page table entry
-    pub fn translate(&self, vpn: VirtPageNum) -> Option<PageTableEntry> {
+    pub fn translate(&self, vpn: VirtPageNum) -> Option<Pte> {
         self.page_table.translate(vpn)
     }
 

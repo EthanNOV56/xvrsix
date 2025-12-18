@@ -12,7 +12,7 @@ use crate::{
         cpu::curr_cpu,
         id::{Pid, RecycledAllocator},
         swtch::swtch,
-        tcb::TCB,
+        tcb::Tcb,
         trap::TrapFrame,
     },
 };
@@ -61,7 +61,7 @@ pub enum ProcState {
     ZOMBIE,
 }
 
-pub struct PCB {
+pub struct Pcb {
     pub pid: Pid,
     inner: SpinMutex<PCBInner>,
 }
@@ -74,9 +74,9 @@ struct PCBInner {
     /// memory set(address space)
     pub memory_set: MemorySet,
     /// parent process
-    pub parent: Option<Weak<PCB>>,
+    pub parent: Option<Weak<Pcb>>,
     /// children process
-    pub children: Vec<Arc<PCB>>,
+    pub children: Vec<Arc<Pcb>>,
     /// exit code
     pub exit_code: i32,
     /// file descriptor table
@@ -84,7 +84,7 @@ struct PCBInner {
     /// signal flags
     pub signals: SignalFlags,
     /// tasks(also known as threads)
-    pub tasks: Vec<Option<Arc<TCB>>>,
+    pub tasks: Vec<Option<Arc<Tcb>>>,
     /// task resource allocator
     pub task_res_allocator: RecycledAllocator,
     /// mutex list

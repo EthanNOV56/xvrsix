@@ -1,8 +1,8 @@
 use core::fmt::{self, Debug, Formatter};
 
 use crate::{
-    mm::page_table::PageTableEntry,
-    riscv::page::{PGSHIFT, PAGE_SIZE},
+    mm::page_table::Pte,
+    riscv::page::{PAGE_SIZE, PGSHIFT},
 };
 
 const PA_WIDTH_SV39: usize = 56;
@@ -199,9 +199,9 @@ impl PhysAddr {
 }
 impl PhysPageNum {
     /// Get the reference of page table(array of ptes)
-    pub fn get_pte_array(&self) -> &'static mut [PageTableEntry] {
+    pub fn get_pte_array(&self) -> &'static mut [Pte] {
         let pa: PhysAddr = (*self).into();
-        unsafe { core::slice::from_raw_parts_mut(pa.0 as *mut PageTableEntry, 512) }
+        unsafe { core::slice::from_raw_parts_mut(pa.0 as *mut Pte, 512) }
     }
     /// Get the reference of page(array of bytes)
     pub fn get_bytes_array(&self) -> &'static mut [u8] {

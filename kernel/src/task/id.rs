@@ -7,7 +7,7 @@ use crate::{
     },
     riscv::page::PAGE_SIZE,
     sync::spinmutex::SpinMutex,
-    task::pcb::PCB,
+    task::pcb::Pcb,
 };
 
 use lazy_static::lazy_static;
@@ -143,7 +143,7 @@ pub struct TaskUserRsc {
     /// user stack base
     pub ustack_base: usize,
     /// process belongs to
-    pub process: Weak<PCB>,
+    pub process: Weak<Pcb>,
 }
 
 /// Return the bottom addr (low addr) of the trap context for a task
@@ -158,7 +158,7 @@ fn ustack_bottom_from_tid(ustack_base: usize, tid: usize) -> usize {
 
 impl TaskUserRsc {
     /// Create a new TaskUserRes (Task User Resource)
-    pub fn new(process: Arc<PCB>, ustack_base: usize, alloc_user_res: bool) -> Self {
+    pub fn new(process: Arc<Pcb>, ustack_base: usize, alloc_user_res: bool) -> Self {
         let tid = process.inner_exclusive_access().alloc_tid();
         let task_user_res = Self {
             tid,
@@ -249,7 +249,7 @@ impl TaskUserRsc {
     }
 }
 
-impl Drop for TaskUserRes {
+impl Drop for TaskUserRsc {
     fn drop(&mut self) {
         self.dealloc_tid();
         self.dealloc_user_res();

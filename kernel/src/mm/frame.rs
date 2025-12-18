@@ -5,7 +5,7 @@ use crate::{
         addr::{PhysAddr, PhysPageNum},
         memlo::PHYSTOP,
     },
-    sync::spinmutex::SpinMutex,
+    sync::spinmutex::GlobalMutex,
 };
 
 use alloc::vec::Vec;
@@ -99,13 +99,13 @@ impl FrameAllocator for StackFrameAllocator {
 type FrameAllocatorImpl = StackFrameAllocator;
 
 lazy_static! {
-    pub static ref FRAME_ALLOCATOR: SpinMutex<FrameAllocatorImpl> =
-        SpinMutex::new(FrameAllocatorImpl::new());
+    pub static ref FRAME_ALLOCATOR: GlobalMutex<FrameAllocatorImpl> =
+        GlobalMutex::new(FrameAllocatorImpl::new());
 }
 
 pub fn init() {
     unsafe {
-        FRAME_ALLOCATOR.exclusive().init(
+        FRAME_ALLOCATOR.lock().init(
             PhysAddr::from(addr!(end)).ceil(),
             PhysAddr::from(PHYSTOP).floor(),
         )
@@ -114,12 +114,10 @@ pub fn init() {
 
 /// Allocate a physical page frame in FrameTracker style
 pub fn frame_alloc() -> Option<FrameTracker> {
-    unsafe { FRAME_ALLOCATOR.exclusive().alloc().map(FrameTracker::new) }
+    FRAME_ALLOCATOR.lock().alloc().map(FrameTracker::new)
 }
 
 /// Deallocate a physical page frame with a given ppn
 pub fn frame_dealloc(ppn: PhysPageNum) {
-    unsafe {
-        FRAME_ALLOCATOR.exclusive().dealloc(ppn);
-    }
+    FRAME_ALLOCATOR.lock().dealloc(ppn);
 }
