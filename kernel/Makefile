@@ -69,7 +69,7 @@ debug: build
 
 CPUS := $(or $(core),1)
 
-QEMUOPTS = -machine virt -bios none -kernel $(KERNEL_ELF) -m 128M -smp $(CPUS) -nographic
+QEMUOPTS = -machine virt -bios default -kernel $(KERNEL_ELF) -m 128M -smp $(CPUS) -nographic
 # QEMUOPTS += -drive file=$(KERNEL_BIN),if=none,format=raw,id=x0
 # QEMUOPTS += -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
 

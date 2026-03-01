@@ -80,9 +80,20 @@ unsafe extern "C" fn timervec() -> ! {
 // entry.S jumps here in machine mode on stack0.
 #[unsafe(no_mangle)]
 pub fn start() -> ! {
+    // 早期调试：使用 SBI 输出字符确认执行
+    unsafe {
+        core::arch::asm!(
+            "li a0, '>'",
+            "li a7, 1",
+            "li a6, 0",
+            "ecall",
+        );
+    }
+    
     unsafe {
         zero_bss();
     }
+    
     // set M Previous Privilege mode to Supervisor, for mret.
     let mut x = r_mstatus();
     x &= !MSTATUS_MPP_MASK;
@@ -96,8 +107,9 @@ pub fn start() -> ! {
     // disable paging for now.
     w_satp(0);
 
-    // delegate all interrupts and exceptions to supervisor mode.
-    w_medeleg(0xFFFF);
+    // delegate most interrupts and exceptions to supervisor mode,
+    // but not ecall from S-mode (scause=9, bit 9) so OpenSBI can handle SBI calls
+    w_medeleg(0xFFFF & !0x200); // 0xFDFF - delegate all except ecall from S-mode
     w_mideleg(0xFFFF);
     w_sie(r_sie() | SIE_SEIE | SIE_STIE | SIE_SSIE);
 
@@ -196,6 +208,10 @@ fn boot_cpu_main() {
     STARTED.store(true, Ordering::SeqCst);
     CPU_CNT.fetch_add(1, Ordering::Relaxed);
     early_debug("Boot CPU initialization complete\n");
+    
+    // 测试：直接调用关机，不进入调度器
+    early_debug("Testing shutdown...\n");
+    kernel::syscall::shutdown();
 }
 
 /// 早期调试输出，直接写入 UART 寄存器，不依赖任何锁或中断
