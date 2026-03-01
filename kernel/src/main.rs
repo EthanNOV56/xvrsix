@@ -12,14 +12,9 @@ use kernel::{
     println,
     riscv::{
         device::w_tp,
-        machine::{
-            MIE_STIE, MSTATUS_MPP_MASK, MSTATUS_MPP_S, r_mcounteren, r_menvcfg, r_mie, r_mstatus,
-            r_time, w_mcounteren, w_medeleg, w_menvcfg, w_mepc, w_mideleg, w_mie, w_mstatus,
-        },
-        page::{w_pmpaddr0, w_pmpcfg0},
+        machine::MIE_STIE,
         plic::{plicinit, plicinithart},
-        r_mhartid,
-        supervisor::{SIE_SEIE, SIE_SSIE, SIE_STIE, r_sie, w_satp, w_sie, w_stimecmp},
+        supervisor::{SIE_SEIE, SIE_SSIE, SIE_STIE, r_sie, w_satp, w_sie},
     },
     task::{cpu::cpu_id, pcb, scheduler},
     trap::trapinithart,
@@ -118,23 +113,7 @@ pub fn start() -> ! {
 
 }
 
-// set up to receive timer interrupts in machine mode,
-// which arrive at timervec in kernelvec.S,
-// which turns them into software interrupts for
-// devintr() in trap.rs.
-fn timer_init() {
-    // enable supervisor-mode timer interrupts.
-    w_mie(r_mie() | MIE_STIE);
 
-    // enable the sstc extension (i.e. stimecmp).
-    w_menvcfg(r_menvcfg() | (1 << 63));
-
-    // allow supervisor to use stimecmp and time.
-    w_mcounteren(r_mcounteren() | 2);
-
-    // ask for the very first timer interrupt.
-    w_stimecmp(r_time() + 1000000);
-}
 
 static STARTED: AtomicBool = AtomicBool::new(false);
 static CPU_CNT: AtomicU8 = AtomicU8::new(0);
@@ -205,9 +184,6 @@ fn boot_cpu_main() {
 /// 早期调试输出，直接写入 UART 寄存器，不依赖任何锁或中断
 fn early_debug(s: &str) {
     const UART0: usize = 0x10000000;
-    const THR: usize = 0; // 传输保持寄存器
-    const LSR: usize = 5; // 线路状态寄存器
-    const LSR_TX_IDLE: u8 = 1 << 5; // 传输保持寄存器空闲
     
     // 简化版本：直接写入，不检查状态
     for byte in s.bytes() {
@@ -217,7 +193,7 @@ fn early_debug(s: &str) {
                 core::hint::spin_loop();
             }
             // 直接写入字符
-            core::ptr::write_volatile((UART0 + THR) as *mut u8, byte);
+            core::ptr::write_volatile((UART0) as *mut u8, byte);
             // 额外延迟
             for _ in 0..100 {
                 core::hint::spin_loop();
