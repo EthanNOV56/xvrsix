@@ -48,7 +48,9 @@ bitflags! {
 
 /// the kernel token
 pub unsafe fn kernel_token() -> usize {
-    KERNEL_SPACE.exclusive().token()
+    // 获取锁然后返回 token
+    let kernel_space = KERNEL_SPACE.lock();
+    kernel_space.token()
 }
 
 /// address space
@@ -173,18 +175,33 @@ impl MemorySet {
             ),
             None,
         );
-        // info!("mapping memory-mapped registers");
-        // for pair in MMIO {
-        //     memory_set.push(
-        //         MapArea::new(
-        //             (*pair).0.into(),
-        //             ((*pair).0 + (*pair).1).into(),
-        //             MapType::Identical,
-        //             MapPermission::R | MapPermission::W,
-        //         ),
-        //         None,
-        //     );
-        // }
+        // 映射 UART 设备 (内存映射 I/O)
+        use crate::mm::memlo::UART0;
+        const UART_SIZE: usize = 0x1000; // 典型 UART 寄存器空间大小
+        info!("mapping UART at {:#x}", UART0);
+        memory_set.push(
+            MapArea::new(
+                UART0.into(),
+                (UART0 + UART_SIZE).into(),
+                MapType::Identical,
+                MapPermission::R | MapPermission::W,
+            ),
+            None,
+        );
+        
+        // 映射 QEMU 测试设备 (用于关机)
+        const VIRT_TEST: usize = 0x100000;
+        const TEST_SIZE: usize = 0x1000;
+        info!("mapping test device at {:#x}", VIRT_TEST);
+        memory_set.push(
+            MapArea::new(
+                VIRT_TEST.into(),
+                (VIRT_TEST + TEST_SIZE).into(),
+                MapType::Identical,
+                MapPermission::R | MapPermission::W,
+            ),
+            None,
+        );
         memory_set
     }
     // /// Include sections in elf and trampoline and TrapContext and user stack,
@@ -256,10 +273,27 @@ impl MemorySet {
     // }
     /// Change page table by writing satp CSR Register.
     pub fn activate(&self) {
+        early_debug_mem("[activate] sfence_vma\n");
         sfence_vma();
         let satp = self.page_table.token();
+        // 简单输出 satp 值（以十六进制字符形式）
+        early_debug_mem("[activate] satp=0x");
+        // 输出 satp 的十六进制表示
+        let mut val = satp;
+        for i in (0..16).rev().step_by(4) {
+            let nibble = (val >> i) & 0xF;
+            let c = if nibble < 10 {
+                b'0' + nibble as u8
+            } else {
+                b'A' + (nibble - 10) as u8
+            };
+            early_debug_mem(core::str::from_utf8(&[c]).unwrap());
+        }
+        early_debug_mem("\n");
         w_satp(satp);
+        early_debug_mem("[activate] sfence_vma after\n");
         sfence_vma();
+        early_debug_mem("[activate] done\n");
     }
     /// Translate a virtual page number to a page table entry
     pub fn translate(&self, vpn: VirtPageNum) -> Option<Pte> {
@@ -407,7 +441,32 @@ pub fn kvminit() {
 }
 
 pub fn kvminithart() {
-    unsafe {
-        KERNEL_SPACE.exclusive().activate();
+    // 早期调试
+    early_debug_mem("[kvminithart] entering\n");
+    
+    // 获取锁然后激活内核地址空间
+    early_debug_mem("[kvminithart] locking kernel space\n");
+    let kernel_space = KERNEL_SPACE.lock();
+    early_debug_mem("[kvminithart] activating\n");
+    kernel_space.activate();
+    early_debug_mem("[kvminithart] done\n");
+}
+
+/// 早期调试输出，直接写入 UART 寄存器
+fn early_debug_mem(s: &str) {
+    const UART0: usize = 0x10000000;
+    const THR: usize = 0; // 传输保持寄存器
+    const LSR: usize = 5; // 线路状态寄存器
+    const LSR_TX_IDLE: u8 = 1 << 5; // 传输保持寄存器空闲
+    
+    for byte in s.bytes() {
+        // 等待 UART 传输空闲
+        unsafe {
+            while (core::ptr::read_volatile((UART0 + LSR) as *const u8) & LSR_TX_IDLE) == 0 {
+                core::hint::spin_loop();
+            }
+            // 写入字符
+            core::ptr::write_volatile((UART0 + THR) as *mut u8, byte);
+        }
     }
 }

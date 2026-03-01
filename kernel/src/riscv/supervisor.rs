@@ -20,7 +20,7 @@ reg_access!(csr, rw, sie);
 // supervisor exception program counter, holds the
 // instruction address to which a return from
 // exception will go.
-reg_access!(csr, w, sepc);
+reg_access!(csr, rw, sepc);
 
 // Supervisor Trap-Vector Base Address
 // low two bits are mode.

@@ -135,6 +135,11 @@ impl<T> Mutex<T, false> for SpinMutexInner<T, false> {
         }
         SpinMutexGuard { mutex: self }
     }
+    
+    unsafe fn exclusive(&self) -> &mut T {
+        // 注意：这个方法不安全，调用者必须确保已经持有锁
+        unsafe { &mut *self.inner.get() }
+    }
 }
 
 pub type SpinMutex<T> = SpinMutexInner<T, false>;

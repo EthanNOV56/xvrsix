@@ -156,18 +156,37 @@ fn main() -> ! {
 }
 
 fn boot_cpu_main() {
+    // 早期的 UART 调试输出，不依赖任何锁或中断
+    early_debug("Boot CPU starting\n");
+    
     logger::init();
     console::init();
+    early_debug("Console initialized\n");
+    
     println!("Hello, xvrsix!");
     heap::init(); // global heap allocator
+    early_debug("Heap initialized\n");
+    
     frame::init(); // physical page allocator
+    early_debug("Frame allocator initialized\n");
+    
     kvminit(); // create kernel page table
+    early_debug("Kernel page table created\n");
+    
     kvminithart(); // turn on paging
+    early_debug("Paging enabled\n");
+    
     pcb::init(); // process table
+    early_debug("Process table initialized\n");
+    
     // trapinit(); // trap vectors
     trapinithart(); // install kernel trap vector
+    early_debug("Trap handlers installed\n");
+    
     plicinit(); // set up interrupt controller
     plicinithart(); // ask PLIC for device interrupts
+    early_debug("Interrupts configured\n");
+    
     // binit(); // buffer cache
     // iinit(); // inode cache
     // fileinit(); // file table
@@ -176,6 +195,26 @@ fn boot_cpu_main() {
     println!("{}", LOGO);
     STARTED.store(true, Ordering::SeqCst);
     CPU_CNT.fetch_add(1, Ordering::Relaxed);
+    early_debug("Boot CPU initialization complete\n");
+}
+
+/// 早期调试输出，直接写入 UART 寄存器，不依赖任何锁或中断
+fn early_debug(s: &str) {
+    const UART0: usize = 0x10000000;
+    const THR: usize = 0; // 传输保持寄存器
+    const LSR: usize = 5; // 线路状态寄存器
+    const LSR_TX_IDLE: u8 = 1 << 5; // 传输保持寄存器空闲
+    
+    for byte in s.bytes() {
+        // 等待 UART 传输空闲
+        unsafe {
+            while (core::ptr::read_volatile((UART0 + LSR) as *const u8) & LSR_TX_IDLE) == 0 {
+                core::hint::spin_loop();
+            }
+            // 写入字符
+            core::ptr::write_volatile((UART0 + THR) as *mut u8, byte);
+        }
+    }
 }
 
 fn app_cpu_main(id: usize) {

@@ -1,4 +1,9 @@
-use crate::{addr, riscv::supervisor::w_stvec, sync::spinmutex::SpinMutex};
+use crate::{
+    addr,
+    console::uart::uartputc_sync,
+    riscv::supervisor::{r_scause, r_sepc, r_sip, r_sstatus, w_sepc, w_sip, w_stvec},
+    sync::spinmutex::SpinMutex,
+};
 
 use lazy_static::lazy_static;
 
@@ -88,7 +93,52 @@ pub unsafe extern "C" fn kernelvec() -> ! {
 }
 
 fn kerneltrap() {
-    unimplemented!()
+    // 读取陷阱原因
+    let scause = r_scause();
+    let sepc = r_sepc();
+    let sstatus = r_sstatus();
+    
+    // 检查是否是中断（最高位为1）
+    if (scause >> 63) & 1 != 0 {
+        // 中断
+        let interrupt_code = scause & 0xFFF;
+        match interrupt_code {
+            5 => {
+                // 定时器中断
+                TICKS.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+                // 发送一个字符表示收到定时器中断
+                uartputc_sync(b'T');
+                return;
+            }
+            9 => {
+                // 外部中断（可能是 UART）
+                uartputc_sync(b'E');
+                return;
+            }
+            _ => {
+                // 未知中断
+                uartputc_sync(b'U');
+                return;
+            }
+        }
+    } else {
+        // 异常
+        // 对于存储页错误 (scause=0xf)，尝试继续执行
+        // 这可能不安全，但用于调试
+        if scause == 0xf {
+            uartputc_sync(b'S');
+            // 增加 sepc 跳过当前指令
+            w_sepc(sepc + 4);
+            return;
+        }
+        uartputc_sync(b'X');
+    }
+    
+    // 如果到达这里，panic 并显示信息
+    panic!(
+        "kerneltrap: scause={:#x} sepc={:#x} sstatus={:#x}",
+        scause, sepc, sstatus
+    );
 }
 
 // set up to take exceptions and traps while in the kernel.
