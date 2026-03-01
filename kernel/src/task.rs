@@ -10,7 +10,7 @@ use crate::{
     console::uart::uartputc_sync,
     riscv::device::{intr_off, intr_on},
     sync::spinmutex::Mutex,
-    syscall::shutdown,
+    syscall,
     task::{
         cpu::curr_cpu,
         pcb::{PROCS, ProcState, USER_INIT, curr_proc},
@@ -24,29 +24,11 @@ pub fn userinit() {
 }
 
 pub fn scheduler() -> ! {
-    // 极简调试：确认调度器运行
+    // 简单调试
     uartputc_sync(b'S');
-    uartputc_sync(b'2');
+    uartputc_sync(b'3');
     uartputc_sync(b'\n');
     
-    // 直接关机，不检查进程
-    uartputc_sync(b'G');
-    uartputc_sync(b'\n');
-    
-    // 使用 main.rs 中的关机机制
-    const VIRT_TEST: usize = 0x100000;
-    unsafe {
-        // 写入退出码 0 | 0x5555
-        core::ptr::write_volatile(VIRT_TEST as *mut u32, 0x5555);
-        // 内存屏障
-        core::arch::asm!("fence.i");
-        core::arch::asm!("fence");
-        // 额外尝试
-        core::ptr::write_volatile(VIRT_TEST as *mut u32, 0x7777);
-    }
-    
-    // 无限等待
-    loop {
-        unsafe { core::arch::asm!("wfi") };
-    }
+    // 使用 syscall 模块中的关机函数
+    syscall::shutdown();
 }

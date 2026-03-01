@@ -123,15 +123,31 @@ fn kerneltrap() {
         }
     } else {
         // 异常
-        // 对于存储页错误 (scause=0xf)，尝试继续执行
-        // 这可能不安全，但用于调试
-        if scause == 0xf {
-            uartputc_sync(b'S');
-            // 增加 sepc 跳过当前指令
-            w_sepc(sepc + 4);
-            return;
+        match scause {
+            0x9 => {
+                // Environment call from S-mode (ecall)
+                // 这可能是一个 SBI 调用，但我们没有 SBI 固件
+                // 所以跳过这个指令并返回错误
+                uartputc_sync(b'E');
+                uartputc_sync(b'C');
+                w_sepc(sepc + 4); // 跳过 ecall 指令
+                // 设置返回值表示错误
+                // 在 RISC-V 中，a0 是返回值寄存器
+                // 但我们需要修改 trapframe 中的 a0
+                // 暂时只返回
+                return;
+            }
+            0xf => {
+                // 存储页错误
+                uartputc_sync(b'S');
+                // 增加 sepc 跳过当前指令
+                w_sepc(sepc + 4);
+                return;
+            }
+            _ => {
+                uartputc_sync(b'X');
+            }
         }
-        uartputc_sync(b'X');
     }
     
     // 如果到达这里，panic 并显示信息

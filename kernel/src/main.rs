@@ -228,12 +228,10 @@ fn app_cpu_main(id: usize) {
     CPU_CNT.fetch_add(1, Ordering::Relaxed);
 }
 
-pub fn shutdown(exit_code: u32) -> ! {
-    const VIRT_TEST: usize = 0x100000;
-    unsafe {
-        core::ptr::write_volatile(VIRT_TEST as *mut u32, exit_code | 0x5555);
-    }
-    loop {}
+#[allow(dead_code)]
+pub fn shutdown(_exit_code: u32) -> ! {
+    // 使用 syscall 模块中的关机函数
+    kernel::syscall::shutdown();
 }
 
 #[inline(always)]
