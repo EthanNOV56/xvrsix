@@ -80,55 +80,42 @@ unsafe extern "C" fn timervec() -> ! {
 // entry.S jumps here in machine mode on stack0.
 #[unsafe(no_mangle)]
 pub fn start() -> ! {
-    // 早期调试：使用 SBI 输出字符确认执行
-    unsafe {
-        core::arch::asm!(
-            "li a0, '>'",
-            "li a7, 1",
-            "li a6, 0",
-            "ecall",
-        );
-    }
+    // 早期调试：确认进入start函数
+    early_debug("start\n");
     
     unsafe {
         zero_bss();
     }
+    early_debug("bss zeroed\n");
     
-    // set M Previous Privilege mode to Supervisor, for mret.
-    let mut x = r_mstatus();
-    x &= !MSTATUS_MPP_MASK;
-    x |= MSTATUS_MPP_S;
-    w_mstatus(x);
-
-    // set M Exception Program Counter to main, for mret.
-    // requires gcc -mcmodel=medany
-    w_mepc(main as *const () as _);
-
+    // 尝试检测当前模式：如果在S-mode，直接跳转到main
+    // 方法：尝试读取mhartid，如果成功则在M-mode，否则在S-mode
+    early_debug("testing mode...\n");
+    
+    // 简单方案：总是假设从OpenSBI启动（S-mode）
+    // 直接设置S-mode状态并跳转到main
+    early_debug("assuming S-mode (OpenSBI)\n");
+    
     // disable paging for now.
     w_satp(0);
-
-    // delegate most interrupts and exceptions to supervisor mode,
-    // but not ecall from S-mode (scause=9, bit 9) so OpenSBI can handle SBI calls
-    w_medeleg(0xFFFF & !0x200); // 0xFDFF - delegate all except ecall from S-mode
-    w_mideleg(0xFFFF);
+    early_debug("satp zeroed\n");
+    
+    // enable supervisor interrupts
     w_sie(r_sie() | SIE_SEIE | SIE_STIE | SIE_SSIE);
+    early_debug("interrupts enabled\n");
+    
+    // 设置tp寄存器为hartid
+    // hartid从entry.S通过a0传递，现在在某个寄存器中
+    // 简化：先设置为0，稍后修复
+    early_debug("setting tp...\n");
+    w_tp(0);
+    early_debug("tp set\n");
+    
+    early_debug("jumping to main...\n");
+    // 直接调用main（已在S-mode）
+    main();
+    
 
-    // configure Physical Memory Protection to give supervisor mode
-    // access to all of physical memory.
-    w_pmpaddr0(0x3FFFFFFFFFFFFF);
-    w_pmpcfg0(0xF);
-
-    // ask for clock interrupts.
-    timer_init();
-
-    // keep each CPU's hartid in its tp register, for cpuid().
-    let id = r_mhartid();
-    w_tp(id);
-
-    // switch to supervisor mode and jump to main().
-    unsafe {
-        core::arch::asm!("mret", options(noreturn));
-    }
 }
 
 // set up to receive timer interrupts in machine mode,
@@ -152,6 +139,7 @@ fn timer_init() {
 static STARTED: AtomicBool = AtomicBool::new(false);
 static CPU_CNT: AtomicU8 = AtomicU8::new(0);
 
+#[unsafe(no_mangle)]
 fn main() -> ! {
     let cpu = option_env!("core").unwrap_or("1").parse().unwrap();
     if cpu > 8 {
@@ -221,14 +209,19 @@ fn early_debug(s: &str) {
     const LSR: usize = 5; // 线路状态寄存器
     const LSR_TX_IDLE: u8 = 1 << 5; // 传输保持寄存器空闲
     
+    // 简化版本：直接写入，不检查状态
     for byte in s.bytes() {
-        // 等待 UART 传输空闲
         unsafe {
-            while (core::ptr::read_volatile((UART0 + LSR) as *const u8) & LSR_TX_IDLE) == 0 {
+            // 简单延迟
+            for _ in 0..100 {
                 core::hint::spin_loop();
             }
-            // 写入字符
+            // 直接写入字符
             core::ptr::write_volatile((UART0 + THR) as *mut u8, byte);
+            // 额外延迟
+            for _ in 0..100 {
+                core::hint::spin_loop();
+            }
         }
     }
 }

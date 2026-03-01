@@ -5,28 +5,19 @@
     .section .text.entry
     .globl _entry
 _entry:
-    # Debug: entry point reached
-    li a0, 'E'
-    li a7, 1
-    li a6, 0
-    ecall
+    # S-mode入口点 (从OpenSBI跳转而来)
+    # OpenSBI将hartid放在a0寄存器中
     
    	# set up a stack for Rust.
     # stack0 is declared in main.rs,
     # with a 4096-byte stack per CPU.
     # sp = stack0 + ((hartid + 1) * 4096)
     la sp, stack0
-    li a0, 1024*4
-	csrr a1, mhartid
+    li t0, 1024*4
+    mv a1, a0      # 从a0获取hartid
 	addi a1, a1, 1
-    slli a0, a1, 12
-    add sp, sp, a0
-    
-    # Debug: before calling start
-    li a0, 'S'
-    li a7, 1
-    li a6, 0
-    ecall
+    slli t0, a1, 12
+    add sp, sp, t0
     
 	# jump to start() in main.rs
     call start
