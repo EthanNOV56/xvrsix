@@ -1,12 +1,12 @@
 use crate::{
     config::{KERNEL_STACK_SIZE, USER_STACK_SIZE},
     mm::{
-        addr::VirtAddr,
+        addr::{PhysPageNum, VirtAddr},
         memlo::{KSTACK, TRAMPOLINE, TRAPFRAME},
         memset::{KERNEL_SPACE, MapPermission},
     },
     riscv::page::PAGE_SIZE,
-    sync::spinmutex::SpinMutex,
+    sync::spinmutex::{Mutex, SpinMutex},
     task::pcb::Pcb,
 };
 

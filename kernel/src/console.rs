@@ -11,7 +11,7 @@
 use crate::{
     console::uart::uartputc_sync,
     dbg::debugln,
-    sync::spinmutex::SpinMutex,
+    sync::spinmutex::{Mutex, SpinMutex},
     task::pcb::{procdump, wake_all},
 };
 

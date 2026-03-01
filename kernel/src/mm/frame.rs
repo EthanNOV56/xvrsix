@@ -5,7 +5,7 @@ use crate::{
         addr::{PhysAddr, PhysPageNum},
         memlo::PHYSTOP,
     },
-    sync::spinmutex::GlobalMutex,
+    sync::spinmutex::{Mutex, GlobalMutex},
 };
 
 use alloc::vec::Vec;
@@ -120,4 +120,109 @@ pub fn frame_alloc() -> Option<FrameTracker> {
 /// Deallocate a physical page frame with a given ppn
 pub fn frame_dealloc(ppn: PhysPageNum) {
     FRAME_ALLOCATOR.lock().dealloc(ppn);
+}
+
+#[cfg(all(feature = "test", not(target_os = "none")))]
+mod tests {
+    use super::*;
+    use crate::riscv::page::{PAGE_SIZE, PGSHIFT};
+    
+    /// Test basic StackFrameAllocator functionality
+    #[test]
+    fn test_stack_frame_allocator_basic() {
+        let mut allocator = StackFrameAllocator::new();
+        
+        // Initialize with range 10..20 (10 frames)
+        allocator.init(PhysPageNum(10), PhysPageNum(20));
+        
+        // Should allocate frames 10..20 in order
+        for i in 10..20 {
+            let frame = allocator.alloc();
+            assert!(frame.is_some());
+            assert_eq!(frame.unwrap().0, i);
+        }
+        
+        // Should return None when out of frames
+        assert!(allocator.alloc().is_none());
+        
+        // Deallocate some frames
+        allocator.dealloc(PhysPageNum(15));
+        allocator.dealloc(PhysPageNum(12));
+        
+        // Should recycle deallocated frames
+        let frame1 = allocator.alloc();
+        assert!(frame1.is_some());
+        // Recycled frames can come in any order, but should be 12 or 15
+        let ppn = frame1.unwrap().0;
+        assert!(ppn == 12 || ppn == 15);
+        
+        let frame2 = allocator.alloc();
+        assert!(frame2.is_some());
+        let ppn2 = frame2.unwrap().0;
+        assert!(ppn2 == 12 || ppn2 == 15);
+        assert_ne!(ppn, ppn2); // Should be different frames
+        
+        // After recycling, should be out of frames again
+        assert!(allocator.alloc().is_none());
+    }
+    
+    /// Test FrameTracker drop implementation
+    #[test]
+    fn test_frame_tracker_drop() {
+        // Create a mock allocator for testing
+        let mut allocator = StackFrameAllocator::new();
+        allocator.init(PhysPageNum(100), PhysPageNum(101));
+        
+        // Replace the global allocator with our test one
+        // Note: In real tests, we would use dependency injection
+        // For now, we'll test the standalone behavior
+        
+        let frame = allocator.alloc();
+        assert!(frame.is_some());
+        let ppn = frame.unwrap();
+        
+        // Create a FrameTracker - this should zero the page
+        let tracker = FrameTracker::new(ppn);
+        assert_eq!(tracker.ppn.0, 100);
+        
+        // When tracker drops, it should call dealloc
+        // We can't easily test this without mocking
+    }
+    
+    /// Test allocator edge cases
+    #[test]
+    #[should_panic(expected = "has not been allocated")]
+    fn test_dealloc_unallocated_frame() {
+        let mut allocator = StackFrameAllocator::new();
+        allocator.init(PhysPageNum(0), PhysPageNum(10));
+        
+        // Try to deallocate a frame that was never allocated
+        allocator.dealloc(PhysPageNum(5)); // Should panic
+    }
+    
+    /// Test double deallocation prevention
+    #[test]
+    #[should_panic(expected = "has not been allocated")]
+    fn test_double_deallocation() {
+        let mut allocator = StackFrameAllocator::new();
+        allocator.init(PhysPageNum(0), PhysPageNum(10));
+        
+        let frame = allocator.alloc().unwrap();
+        allocator.dealloc(frame);
+        allocator.dealloc(frame); // Should panic on double deallocation
+    }
+    
+    /// Test PhysPageNum and PhysAddr conversions
+    #[test]
+    fn test_address_conversions() {
+        let addr = PhysAddr(0x12345678);
+        let ppn = addr.floor();
+        assert_eq!(ppn.0, 0x12345678 / PAGE_SIZE);
+        
+        let addr_from_ppn: PhysAddr = ppn.into();
+        assert_eq!(addr_from_ppn.0, ppn.0 << PGSHIFT);
+        
+        // Test page offset
+        assert_eq!(addr.page_offset(), 0x12345678 & (PAGE_SIZE - 1));
+    }
 }

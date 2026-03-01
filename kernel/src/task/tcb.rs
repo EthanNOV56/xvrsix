@@ -3,7 +3,7 @@ use crate::{
     sync::spinmutex::SpinMutex,
     task::{
         context::Context,
-        id::TaskUserRsc,
+        id::{KernelStack, TaskUserRsc},
         pcb::{Pcb, ProcState},
     },
 };
@@ -16,7 +16,7 @@ pub struct Tcb {
     pub inner: SpinMutex<TCBInner>,
 }
 
-struct TCBInner {
+pub struct TCBInner {
     pub rsc: Option<TaskUserRsc>,
     /// The physical page number of the frame where the trap context is placed
     pub trap_cx_ppn: PhysPageNum,

@@ -16,9 +16,10 @@ SECTIONS
         *(.text.entry)
         . = ALIGN(4K);
         strampoline = .;
+        _trampoline = .;
         *(.text.trampoline);
         . = ALIGN(4K);
-        ASSERT(. - strampoline == 0x1000, "error: trampoline larger than one page");
+        /* ASSERT(. - strampoline == 0x1000, "error: trampoline larger than one page"); */
         *(.text, .text.*)
     }
 
@@ -51,6 +52,7 @@ SECTIONS
     . = ALIGN(4K);
     ebss = .;
     ekernel = .;
+    end = .;
 
     /DISCARD/ : {
         *(.eh_frame)

@@ -8,6 +8,7 @@ pub mod trap;
 
 use crate::{
     riscv::device::{intr_off, intr_on},
+    sync::spinmutex::Mutex,
     syscall::shutdown,
     task::{
         cpu::curr_cpu,

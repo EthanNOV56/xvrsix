@@ -4,7 +4,7 @@
 use crate::{
     console::{consoleintr, println::PANICKED},
     mm::memlo::UART0,
-    sync::spinmutex::{SpinMutex, pop_off, push_off},
+    sync::spinmutex::{Mutex, SpinMutex, pop_off, push_off},
     task::pcb::{sleep, wake_all},
 };
 

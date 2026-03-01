@@ -9,7 +9,7 @@ use crate::{
         page_table::{PTEFlags, PageTable, Pte},
     },
     riscv::{device::sfence_vma, page::PAGE_SIZE, supervisor::w_satp},
-    sync::spinmutex::SpinMutex,
+    sync::spinmutex::{Mutex, SpinMutex},
 };
 
 use bitflags::bitflags;

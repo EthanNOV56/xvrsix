@@ -6,7 +6,7 @@ use crate::{
     dbg::debugln,
     riscv::device::r_tp,
     sync::spinmutex::SpinMutex,
-    task::{context::Context, tcb::Tcb},
+    task::{context::Context, pcb::Process, tcb::Tcb},
 };
 
 use core::{
@@ -24,10 +24,11 @@ fn cpus_init() -> [SpinMutex<Cpu>; NCPU] {
 
 // Per-CPU state.
 pub struct Cpu {
-    pub task: Option<Arc<Tcb>>, // The task running on this cpu, or null.
-    pub context: Context,       // swtch() here to enter scheduler().
-    pub intr_depth: u32,        // Depth of push_off() nesting.
-    pub intr_ena: bool,         // Were interrupts enabled before push_off()?
+    pub task: Option<Arc<Tcb>>,      // The task running on this cpu, or null.
+    pub curr_proc: Option<Arc<Process>>, // Current process running on this CPU
+    pub context: Context,            // swtch() here to enter scheduler().
+    pub intr_depth: u32,             // Depth of push_off() nesting.
+    pub intr_ena: bool,              // Were interrupts enabled before push_off()?
 }
 
 impl Cpu {
@@ -35,6 +36,7 @@ impl Cpu {
         // debugln("cpu new");
         Self {
             task: None,
+            curr_proc: None,
             context: Context::new(),
             intr_depth: 0,
             intr_ena: true,

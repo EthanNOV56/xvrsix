@@ -3,10 +3,15 @@ name = "kernel"
 version = "0.1.0"
 edition = "2024"
 
+[features]
+default = []
+test = []
+std = ["anyhow/std", "log/std"]
+
 [dependencies]
 anyhow = { version = "1.0.100", default-features = false }
 bitflags = "2.10.0"
 buddy_system_allocator = "0.11.0"
 lazy_static = { version = "1.5.0", features = ["spin_no_std"] }
-log = "0.4.29"
+log = { version = "0.4.29", default-features = false }
 paste = "1.0.15"

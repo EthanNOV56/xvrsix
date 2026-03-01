@@ -295,3 +295,112 @@ where
     }
 }
 pub type VPNRange = SimpleRange<VirtPageNum>;
+
+#[cfg(all(feature = "test", not(target_os = "none")))]
+mod tests {
+    use super::*;
+    use crate::riscv::page::{PAGE_SIZE, PGSHIFT};
+    
+    /// Test basic address conversions
+    #[test]
+    fn test_phys_addr_conversions() {
+        // Test PhysAddr <-> PhysPageNum conversions
+        let addr = PhysAddr(0x12345000); // Page-aligned address
+        let ppn = addr.floor();
+        assert_eq!(ppn.0, 0x12345000 / PAGE_SIZE);
+        
+        let addr_from_ppn: PhysAddr = ppn.into();
+        assert_eq!(addr_from_ppn.0, ppn.0 << PGSHIFT);
+        assert_eq!(addr_from_ppn.0, 0x12345000);
+        
+        // Test non-aligned address
+        let addr2 = PhysAddr(0x12345678);
+        let ppn2 = addr2.floor();
+        assert_eq!(ppn2.0, 0x12345678 / PAGE_SIZE);
+        assert_eq!(addr2.page_offset(), 0x12345678 & (PAGE_SIZE - 1));
+    }
+    
+    /// Test VirtAddr <-> VirtPageNum conversions
+    #[test]
+    fn test_virt_addr_conversions() {
+        let addr = VirtAddr(0x87654321);
+        let vpn = addr.floor();
+        assert_eq!(vpn.0, 0x87654321 / PAGE_SIZE);
+        
+        let addr_from_vpn: VirtAddr = vpn.into();
+        assert_eq!(addr_from_vpn.0, vpn.0 << PGSHIFT);
+        
+        // Test ceil for non-aligned addresses
+        let addr2 = VirtAddr(0x1001);
+        let vpn_ceil = addr2.ceil();
+        assert_eq!(vpn_ceil.0, 1); // 0x1001 should ceil to page 1
+    }
+    
+    /// Test address alignment checks
+    #[test]
+    fn test_address_alignment() {
+        let aligned_addr = PhysAddr(0x1000);
+        assert!(aligned_addr.aligned());
+        
+        let unaligned_addr = PhysAddr(0x1001);
+        assert!(!unaligned_addr.aligned());
+        
+        let aligned_virt = VirtAddr(0x2000);
+        assert!(aligned_virt.aligned());
+        
+        let unaligned_virt = VirtAddr(0x2001);
+        assert!(!unaligned_virt.aligned());
+    }
+    
+    /// Test VPN indexing for page tables
+    #[test]
+    fn test_vpn_indexes() {
+        // Test with a simple VPN
+        let vpn = VirtPageNum(0);
+        let indexes = vpn.indexes();
+        assert_eq!(indexes, [0, 0, 0]);
+        
+        // Test with a more complex VPN
+        // In SV39, VPN is 27 bits split into 3x9 bit indexes
+        let vpn2 = VirtPageNum(0b000000001_000000010_000000011);
+        let indexes2 = vpn2.indexes();
+        assert_eq!(indexes2, [0b000000001, 0b000000010, 0b000000011]);
+        
+        // Test with maximum index values (511 = 0b111111111)
+        let vpn3 = VirtPageNum(0b111111111_111111111_111111111);
+        let indexes3 = vpn3.indexes();
+        assert_eq!(indexes3, [511, 511, 511]);
+    }
+    
+    /// Test SimpleRange iterator
+    #[test]
+    fn test_simple_range_iterator() {
+        let range = SimpleRange::new(PhysPageNum(10), PhysPageNum(15));
+        let mut iter = range.into_iter();
+        
+        assert_eq!(iter.next(), Some(PhysPageNum(10)));
+        assert_eq!(iter.next(), Some(PhysPageNum(11)));
+        assert_eq!(iter.next(), Some(PhysPageNum(12)));
+        assert_eq!(iter.next(), Some(PhysPageNum(13)));
+        assert_eq!(iter.next(), Some(PhysPageNum(14)));
+        assert_eq!(iter.next(), None);
+        
+        // Test with single element range
+        let single_range = SimpleRange::new(PhysPageNum(100), PhysPageNum(101));
+        let mut single_iter = single_range.into_iter();
+        assert_eq!(single_iter.next(), Some(PhysPageNum(100)));
+        assert_eq!(single_iter.next(), None);
+    }
+    
+    /// Test StepByOne trait implementation
+    #[test]
+    fn test_step_by_one() {
+        let mut ppn = PhysPageNum(5);
+        ppn.step();
+        assert_eq!(ppn.0, 6);
+        
+        let mut vpn = VirtPageNum(10);
+        vpn.step();
+        assert_eq!(vpn.0, 11);
+    }
+}
