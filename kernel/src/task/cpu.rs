@@ -24,11 +24,11 @@ fn cpus_init() -> [SpinMutex<Cpu>; NCPU] {
 
 // Per-CPU state.
 pub struct Cpu {
-    pub task: Option<Arc<Tcb>>,      // The task running on this cpu, or null.
+    pub task: Option<Arc<Tcb>>, // The task running on this cpu, or null.
     pub curr_proc: Option<Arc<Process>>, // Current process running on this CPU
-    pub context: Context,            // swtch() here to enter scheduler().
-    pub intr_depth: u32,             // Depth of push_off() nesting.
-    pub intr_ena: bool,              // Were interrupts enabled before push_off()?
+    pub context: Context,       // swtch() here to enter scheduler().
+    pub intr_depth: u32,        // Depth of push_off() nesting.
+    pub intr_ena: bool,         // Were interrupts enabled before push_off()?
 }
 
 impl Cpu {

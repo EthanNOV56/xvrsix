@@ -5,7 +5,10 @@ use core::{
 
 use lazy_static::lazy_static;
 
-use crate::{console::consputc, sync::spinmutex::{Mutex, SpinMutex}};
+use crate::{
+    console::consputc,
+    sync::spinmutex::{Mutex, SpinMutex},
+};
 
 pub const PANICKED: AtomicBool = AtomicBool::new(false);
 

@@ -28,7 +28,7 @@ pub fn scheduler() -> ! {
     uartputc_sync(b'S');
     uartputc_sync(b'3');
     uartputc_sync(b'\n');
-    
+
     // 使用 syscall 模块中的关机函数
     syscall::shutdown();
 }

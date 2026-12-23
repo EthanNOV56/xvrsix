@@ -188,7 +188,7 @@ impl MemorySet {
             ),
             None,
         );
-        
+
         // 映射 QEMU 测试设备 (用于关机)
         const VIRT_TEST: usize = 0x100000;
         const TEST_SIZE: usize = 0x1000;
@@ -443,7 +443,7 @@ pub fn kvminit() {
 pub fn kvminithart() {
     // 早期调试
     early_debug_mem("[kvminithart] entering\n");
-    
+
     // 获取锁然后激活内核地址空间
     early_debug_mem("[kvminithart] locking kernel space\n");
     let kernel_space = KERNEL_SPACE.lock();
@@ -458,7 +458,7 @@ fn early_debug_mem(s: &str) {
     const THR: usize = 0; // 传输保持寄存器
     const LSR: usize = 5; // 线路状态寄存器
     const LSR_TX_IDLE: u8 = 1 << 5; // 传输保持寄存器空闲
-    
+
     for byte in s.bytes() {
         // 等待 UART 传输空闲
         unsafe {

@@ -49,7 +49,7 @@ pub fn sys_write(fd: usize, buffer: &[u8]) -> isize {
 
 pub fn shutdown() -> ! {
     use crate::console::uart::uartputc_sync;
-    
+
     uartputc_sync(b'\n');
     uartputc_sync(b'K');
     uartputc_sync(b'e');
@@ -63,10 +63,10 @@ pub fn shutdown() -> ! {
     uartputc_sync(b'l');
     uartputc_sync(b't');
     uartputc_sync(b'\n');
-    
+
     // 首先尝试测试设备关机（根据OpenSBI信息）
     test_device_shutdown();
-    
+
     // 如果测试设备关机失败，尝试SBI关机
     sbi_shutdown();
 }
@@ -74,7 +74,7 @@ pub fn shutdown() -> ! {
 /// 使用 SBI 系统重置扩展关机
 fn sbi_shutdown() -> ! {
     use crate::console::uart::uartputc_sync;
-    
+
     uartputc_sync(b'\n');
     uartputc_sync(b'S');
     uartputc_sync(b'B');
@@ -89,7 +89,7 @@ fn sbi_shutdown() -> ! {
     uartputc_sync(b'w');
     uartputc_sync(b'n');
     uartputc_sync(b'\n');
-    
+
     // 尝试多种SBI关机方法
     let methods = [
         // (extension, function, arg0, arg1, description)
@@ -98,12 +98,12 @@ fn sbi_shutdown() -> ! {
         (0x0u64, 0x0u64, 0u64, 0u64, "legacy shutdown"),
         (0x1u64, 0x0u64, 0u64, 0u64, "console putchar test"),
     ];
-    
+
     for (i, &(ext, func, arg0, arg1, _desc)) in methods.iter().enumerate() {
         uartputc_sync(b'M');
         uartputc_sync(b'0' + i as u8);
         uartputc_sync(b':');
-        
+
         let mut ret: isize = -1;
         unsafe {
             core::arch::asm!(
@@ -115,7 +115,7 @@ fn sbi_shutdown() -> ! {
                 lateout("a0") ret,
             );
         }
-        
+
         // 输出返回值
         uartputc_sync(b'R');
         uartputc_sync(b'=');
@@ -128,13 +128,13 @@ fn sbi_shutdown() -> ! {
             uartputc_sync(b'?');
         }
         uartputc_sync(b' ');
-        
+
         // 短暂延迟
         for _ in 0..20000 {
             core::hint::spin_loop();
         }
     }
-    
+
     uartputc_sync(b'\n');
     uartputc_sync(b'A');
     uartputc_sync(b'l');
@@ -151,7 +151,7 @@ fn sbi_shutdown() -> ! {
     uartputc_sync(b'e');
     uartputc_sync(b'd');
     uartputc_sync(b'\n');
-    
+
     loop {
         unsafe { core::arch::asm!("wfi") };
     }
@@ -160,25 +160,22 @@ fn sbi_shutdown() -> ! {
 /// 回退到测试设备关机
 fn test_device_shutdown() -> ! {
     use crate::console::uart::uartputc_sync;
-    
+
     // 可能的测试设备地址
     let test_addresses = [
-        0x100000usize,  // 标准测试设备地址
-        0x000000usize,  // 可能的重映射地址
-        0x200000usize,  // 其他可能地址
+        0x100000usize, // 标准测试设备地址
+        0x000000usize, // 可能的重映射地址
+        0x200000usize, // 其他可能地址
     ];
-    
+
     // 可能的关机值
     let test_values = [
-        0x5555u32,  // 标准关机
-        0x7777u32,  // 重启  
-        0x3333u32,  // 其他可能值
-        0x0000u32,
-        0xffffu32,
-        0x1234u32,
-        0x4321u32,
+        0x5555u32, // 标准关机
+        0x7777u32, // 重启
+        0x3333u32, // 其他可能值
+        0x0000u32, 0xffffu32, 0x1234u32, 0x4321u32,
     ];
-    
+
     uartputc_sync(b'\n');
     uartputc_sync(b'T');
     uartputc_sync(b'e');
@@ -192,12 +189,12 @@ fn test_device_shutdown() -> ! {
     uartputc_sync(b'c');
     uartputc_sync(b'e');
     uartputc_sync(b'\n');
-    
+
     for (addr_idx, &addr) in test_addresses.iter().enumerate() {
         uartputc_sync(b'A');
         uartputc_sync(b'0' + addr_idx as u8);
         uartputc_sync(b':');
-        
+
         for (val_idx, &val) in test_values.iter().enumerate() {
             // 输出测试信息
             if val_idx > 0 {
@@ -206,33 +203,33 @@ fn test_device_shutdown() -> ! {
             uartputc_sync(b'V');
             uartputc_sync(b'0' + val_idx as u8);
             uartputc_sync(b'=');
-            
+
             // 尝试32位写入
             unsafe {
                 core::ptr::write_volatile(addr as *mut u32, val);
                 core::arch::asm!("fence");
             }
-            
+
             // 短暂等待
             for _ in 0..10000 {
                 core::hint::spin_loop();
             }
-            
+
             // 尝试64位写入
             unsafe {
                 core::ptr::write_volatile(addr as *mut u64, val as u64);
                 core::arch::asm!("fence");
             }
-            
+
             // 短暂等待
             for _ in 0..10000 {
                 core::hint::spin_loop();
             }
         }
-        
+
         uartputc_sync(b'\n');
     }
-    
+
     uartputc_sync(b'N');
     uartputc_sync(b'o');
     uartputc_sync(b' ');
@@ -245,7 +242,7 @@ fn test_device_shutdown() -> ! {
     uartputc_sync(b'w');
     uartputc_sync(b'n');
     uartputc_sync(b'\n');
-    
+
     // 所有尝试都失败，进入无限循环
     uartputc_sync(b'A');
     uartputc_sync(b'l');
@@ -258,7 +255,7 @@ fn test_device_shutdown() -> ! {
     uartputc_sync(b'e');
     uartputc_sync(b'd');
     uartputc_sync(b'\n');
-    
+
     loop {
         unsafe { core::arch::asm!("wfi") };
     }

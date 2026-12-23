@@ -1,5 +1,8 @@
 use crate::{
-    sync::{channel::Channel, spinmutex::{Mutex, SpinMutex}},
+    sync::{
+        channel::Channel,
+        spinmutex::{Mutex, SpinMutex},
+    },
     task::pcb::{sleep, wake_all},
 };
 

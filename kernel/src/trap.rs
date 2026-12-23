@@ -97,7 +97,7 @@ fn kerneltrap() {
     let scause = r_scause();
     let sepc = r_sepc();
     let sstatus = r_sstatus();
-    
+
     // 检查是否是中断（最高位为1）
     if (scause >> 63) & 1 != 0 {
         // 中断
@@ -136,7 +136,7 @@ fn kerneltrap() {
             }
         }
     }
-    
+
     // 如果到达这里，panic 并显示信息
     panic!(
         "kerneltrap: scause={:#x} sepc={:#x} sstatus={:#x}",

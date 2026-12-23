@@ -77,43 +77,39 @@ unsafe extern "C" fn timervec() -> ! {
 pub fn start() -> ! {
     // 早期调试：确认进入start函数
     early_debug("start\n");
-    
+
     unsafe {
         zero_bss();
     }
     early_debug("bss zeroed\n");
-    
+
     // 尝试检测当前模式：如果在S-mode，直接跳转到main
     // 方法：尝试读取mhartid，如果成功则在M-mode，否则在S-mode
     early_debug("testing mode...\n");
-    
+
     // 简单方案：总是假设从OpenSBI启动（S-mode）
     // 直接设置S-mode状态并跳转到main
     early_debug("assuming S-mode (OpenSBI)\n");
-    
+
     // disable paging for now.
     w_satp(0);
     early_debug("satp zeroed\n");
-    
+
     // enable supervisor interrupts
     w_sie(r_sie() | SIE_SEIE | SIE_STIE | SIE_SSIE);
     early_debug("interrupts enabled\n");
-    
+
     // 设置tp寄存器为hartid
     // hartid从entry.S通过a0传递，现在在某个寄存器中
     // 简化：先设置为0，稍后修复
     early_debug("setting tp...\n");
     w_tp(0);
     early_debug("tp set\n");
-    
+
     early_debug("jumping to main...\n");
     // 直接调用main（已在S-mode）
     main();
-    
-
 }
-
-
 
 static STARTED: AtomicBool = AtomicBool::new(false);
 static CPU_CNT: AtomicU8 = AtomicU8::new(0);
@@ -137,35 +133,35 @@ fn main() -> ! {
 fn boot_cpu_main() {
     // 早期的 UART 调试输出，不依赖任何锁或中断
     early_debug("Boot CPU starting\n");
-    
+
     logger::init();
     console::init();
     early_debug("Console initialized\n");
-    
+
     println!("Hello, xvrsix!");
     heap::init(); // global heap allocator
     early_debug("Heap initialized\n");
-    
+
     frame::init(); // physical page allocator
     early_debug("Frame allocator initialized\n");
-    
+
     kvminit(); // create kernel page table
     early_debug("Kernel page table created\n");
-    
+
     kvminithart(); // turn on paging
     early_debug("Paging enabled\n");
-    
+
     pcb::init(); // process table
     early_debug("Process table initialized\n");
-    
+
     // trapinit(); // trap vectors
     trapinithart(); // install kernel trap vector
     early_debug("Trap handlers installed\n");
-    
+
     plicinit(); // set up interrupt controller
     plicinithart(); // ask PLIC for device interrupts
     early_debug("Interrupts configured\n");
-    
+
     // binit(); // buffer cache
     // iinit(); // inode cache
     // fileinit(); // file table
@@ -175,7 +171,7 @@ fn boot_cpu_main() {
     STARTED.store(true, Ordering::SeqCst);
     CPU_CNT.fetch_add(1, Ordering::Relaxed);
     early_debug("Boot CPU initialization complete\n");
-    
+
     // 测试：直接调用关机，不进入调度器
     early_debug("Testing shutdown...\n");
     kernel::syscall::shutdown();
@@ -184,7 +180,7 @@ fn boot_cpu_main() {
 /// 早期调试输出，直接写入 UART 寄存器，不依赖任何锁或中断
 fn early_debug(s: &str) {
     const UART0: usize = 0x10000000;
-    
+
     // 简化版本：直接写入，不检查状态
     for byte in s.bytes() {
         unsafe {

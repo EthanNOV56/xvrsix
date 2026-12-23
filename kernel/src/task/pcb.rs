@@ -2,7 +2,12 @@ use crate::{
     config::{NOFILE, NPROC},
     console::uart::println,
     fs::file::{File, Inode},
-    mm::{frame::{frame_alloc, FrameTracker}, memlo::KSTACK, memset::MemorySet, page_table::PageTable},
+    mm::{
+        frame::{FrameTracker, frame_alloc},
+        memlo::KSTACK,
+        memset::MemorySet,
+        page_table::PageTable,
+    },
     sync::{
         channel::Channel,
         spinmutex::{Mutex, SpinMutex, SpinMutexGuard, pop_off, push_off},
@@ -110,7 +115,7 @@ impl PCBInner {
     pub fn alloc_tid(&mut self) -> usize {
         self.task_res_allocator.alloc()
     }
-    
+
     pub fn dealloc_tid(&mut self, tid: usize) {
         self.task_res_allocator.free(tid)
     }
@@ -119,13 +124,13 @@ impl PCBInner {
 pub struct Process {
     pub inner: SpinMutex<ProcInner>,
     // these are private to the process, so p->lock need not be held.
-    pub kstack: usize,                      // Virtual address of kernel stack
-    pub sz: usize,                          // Size of process memory (bytes)
-    pub pagetable: Option<PageTable>,       // User page table
+    pub kstack: usize,                // Virtual address of kernel stack
+    pub sz: usize,                    // Size of process memory (bytes)
+    pub pagetable: Option<PageTable>, // User page table
     // trapframe moved to ProcInner for interior mutability
-    pub context: Context,                   // swtch() here to run process
+    pub context: Context, // swtch() here to run process
     pub ofile: Option<[Arc<File>; NOFILE]>, //[*mut File; NOFILE], // Open files
-    // cwd moved to ProcInner for interior mutability
+                          // cwd moved to ProcInner for interior mutability
 }
 
 impl Process {
@@ -145,13 +150,13 @@ impl Process {
 
 // TODO: fix those ugly *mut
 pub struct ProcInner {
-    pub state: ProcState,             // Process state
-    pub parent: Option<Arc<Process>>, // Parent process
-    pub chan: Channel,                // If Some, sleeping on chan
-    pub killed: bool,                 // If true, have been killed
-    pub xstate: i32,                  // Exit status to be returned to parent's wait
-    pub pid: usize,                   // Process ID
-    pub cwd: Option<Arc<Inode>>,      // Current directory
+    pub state: ProcState,                     // Process state
+    pub parent: Option<Arc<Process>>,         // Parent process
+    pub chan: Channel,                        // If Some, sleeping on chan
+    pub killed: bool,                         // If true, have been killed
+    pub xstate: i32,                          // Exit status to be returned to parent's wait
+    pub pid: usize,                           // Process ID
+    pub cwd: Option<Arc<Inode>>,              // Current directory
     pub trapframe: Option<Arc<FrameTracker>>, // data page for trampoline.S
 }
 
@@ -334,7 +339,7 @@ fn freeproc(_p: &Arc<Process>) {
 #[cfg(all(feature = "test", not(target_os = "none")))]
 mod tests {
     use super::*;
-    
+
     /// Test ProcState enum
     #[test]
     fn test_proc_state() {
@@ -345,24 +350,24 @@ mod tests {
         let runnable = ProcState::RUNNABLE;
         let running = ProcState::RUNNING;
         let zombie = ProcState::ZOMBIE;
-        
+
         // Test pattern matching (compile-time check)
         match unused {
             ProcState::UNUSED => assert!(true),
             _ => assert!(false),
         }
-        
+
         match runnable {
             ProcState::RUNNABLE => assert!(true),
             _ => assert!(false),
         }
     }
-    
+
     /// Test ProcInner creation and basic fields
     #[test]
     fn test_proc_inner_basic() {
         let inner = ProcInner::new();
-        
+
         assert!(matches!(inner.state, ProcState::UNUSED));
         assert!(inner.parent.is_none());
         assert!(!inner.killed);
@@ -371,26 +376,26 @@ mod tests {
         assert!(inner.cwd.is_none());
         assert!(inner.trapframe.is_none());
     }
-    
+
     /// Test Process creation
     #[test]
     fn test_process_creation() {
         // Note: Process::new takes an index, but it's used to calculate kstack
         // For testing, we'll use index 0
         let process = Process::new(0);
-        
+
         // Verify basic fields are initialized
         assert!(process.pagetable.is_none());
         assert!(process.ofile.is_none());
         // kstack is calculated, just verify it's set
         assert!(process.kstack > 0);
         assert_eq!(process.sz, 0);
-        
+
         // Verify inner state is UNUSED
         let inner = process.inner.lock();
         assert!(matches!(inner.state, ProcState::UNUSED));
     }
-    
+
     /// Test PCBInner methods
     #[test]
     fn test_pcb_inner_methods() {
@@ -404,25 +409,25 @@ mod tests {
             tasks: Vec::new(),
             task_res_allocator: RecycledAllocator::new(),
         };
-        
+
         // Test alloc_tid
         let tid1 = inner.alloc_tid();
         assert_eq!(tid1, 0);
-        
+
         let tid2 = inner.alloc_tid();
         assert_eq!(tid2, 1);
-        
+
         // Test dealloc_tid
         inner.dealloc_tid(0);
-        
+
         // Should recycle tid 0
         let tid3 = inner.alloc_tid();
         assert_eq!(tid3, 0); // Recycled
-        
+
         let tid4 = inner.alloc_tid();
         assert_eq!(tid4, 2); // Next new one
     }
-    
+
     /// Test Pcb inner_exclusive_access method
     #[test]
     fn test_pcb_inner_access() {
@@ -439,11 +444,11 @@ mod tests {
                 task_res_allocator: RecycledAllocator::new(),
             }),
         };
-        
+
         // Test that we can get exclusive access
         let mut guard = pcb.inner_exclusive_access();
         assert!(matches!(guard.state, ProcState::USED));
-        
+
         // Test we can modify through the guard
         guard.exit_code = 42;
         assert_eq!(guard.exit_code, 42);
